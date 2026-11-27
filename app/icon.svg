@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#145c45"/><stop offset="1" stop-color="#0b3d2e"/></linearGradient></defs>
+  <rect width="256" height="256" rx="48" fill="url(#g)"/>
+  <!-- نجمة ثمانية -->
+  <g transform="translate(128 128)" fill="none" stroke="#d4b25e" stroke-width="7" stroke-linejoin="round">
+    <rect x="-82" y="-82" width="164" height="164" rx="6"/>
+    <rect x="-82" y="-82" width="164" height="164" rx="6" transform="rotate(45)"/>
+  </g>
+  <!-- كتاب مفتوح -->
+  <g transform="translate(128 140)">
+    <path d="M-62 -26 Q-30 -40 0 -24 Q30 -40 62 -26 L62 34 Q30 20 0 36 Q-30 20 -62 34 Z" fill="#fbf8ef"/>
+    <path d="M0 -24 L0 36" stroke="#b8963e" stroke-width="4"/>
+    <path d="M-50 -10 Q-26 -18 -8 -10 M-50 4 Q-26 -4 -8 4 M-50 18 Q-26 10 -8 18 M8 -10 Q26 -18 50 -10 M8 4 Q26 -4 50 4 M8 18 Q26 10 50 18" stroke="#0b3d2e" stroke-width="3" fill="none" opacity=".55"/>
+  </g>
+  <!-- هلال -->
+  <g transform="translate(128 62)"><circle r="18" fill="#d4b25e"/><circle cx="7" cy="-4" r="15" fill="#145c45"/></g>
+</svg>
