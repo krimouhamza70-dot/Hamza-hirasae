@@ -166,3 +166,6 @@ mark{background:#fff0b8;color:inherit;padding:0 1px;border-radius:2px}
   .side,.topbar,.toolbar,.no-print,.notice,.ph{display:none!important}
   .doc{border:0;box-shadow:none;padding:0}
 }
+
+.doc p.q{font-weight:700;color:var(--green)}
+.doc p.a{border-right:3px solid var(--gold3);padding-right:.5em}

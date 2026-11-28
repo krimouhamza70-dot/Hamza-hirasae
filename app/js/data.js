@@ -203,6 +203,61 @@
     return (b > max * 0.5 ? c.slice(0, b + 1) : c) + ' …';
   };
 
+  // ---------------- كتب الفتاوى والكتب العلمية (OpenITI)
+  D.libBooks = function (kind) { return (D.manifest().libbooks || []).filter(function (b) { return !kind || b.kind === kind; }); };
+  D.libBook = function (id) { return (D.manifest().libbooks || []).find(function (b) { return b.id === id; }); };
+  var bk = {};
+  D.loadBook = function (id, onProgress) {
+    if (bk[id]) return Promise.resolve(bk[id]);
+    var m = D.libBook(id), rows = [], i = 0;
+    var seq = [];
+    for (var k = 0; k < m.parts; k++) seq.push(k);
+    return seq.reduce(function (p, k) {
+      return p.then(function () { if (onProgress) onProgress(++i, m.parts); return IMAM.load('book:' + id + ':' + k, 'data/books/' + id + '/' + k + '.js'); })
+        .then(function (arr) { arr.forEach(function (r) { rows.push(r); }); }).then(IMAM.nextFrame);
+    }, Promise.resolve()).then(function () {
+      bk[id] = { m: m, rows: rows, nt: rows.map(function (r) { return norm(r[0]); }), nx: null };
+      return bk[id];
+    });
+  };
+  D.loadBooks = function (ids, onProgress) {
+    var i = 0;
+    return ids.reduce(function (p, id) { return p.then(function () { if (onProgress) onProgress(++i, ids.length, id); return D.loadBook(id); }); }, Promise.resolve());
+  };
+  D.bookUnit = function (id, i) {
+    var b = bk[id], r = b.rows[i];
+    return { book: id, i: i, title: r[0], text: r[1], v: r[2], p: r[3], pe: r[4], sec: r[5], no: r[6], m: b.m };
+  };
+  // البحث في العناوين (الأسئلة) أولاً ثم في النص
+  D.searchBooks = function (q, ids, opts) {
+    opts = opts || {};
+    var terms = D.terms(q); if (!terms.length) return [];
+    var res = [];
+    ids.forEach(function (id) {
+      var b = bk[id]; if (!b) return;
+      if (opts.text && !b.nx) b.nx = b.rows.map(function (r) { return norm(r[1]); });
+      for (var i = 0; i < b.rows.length; i++) {
+        var sc = score(b.nt[i], terms) * 3;
+        if (!sc && opts.text) sc = score(b.nx[i], terms);
+        if (sc) res.push({ id: id, i: i, sc: sc - b.nt[i].length / 300 });
+      }
+    });
+    res.sort(function (a, b) { return b.sc - a.sc; });
+    return res.slice(0, opts.limit || 300);
+  };
+  D.bookCite = function (u) {
+    var m = u.m, loc = m.vols > 1 ? 'ج' + IMAM.ar(u.v) + ' ص' + IMAM.ar(u.p) : 'ص' + IMAM.ar(u.p);
+    if (u.pe && u.pe !== u.p) loc += '–' + IMAM.ar(u.pe);
+    return m.short + ' (' + loc + ')' + (u.no ? '، فتوى رقم (' + IMAM.ar(u.no) + ')' : '');
+  };
+  D.bookQuote = function (u, max) {
+    var t = u.text.replace(/^(السؤال[^\n]*\n)/, '');
+    var parts = /ج\s*\d*\s*:/.exec(t);
+    var ans = parts ? t.slice(parts.index) : t.replace(/^فأجاب[^:]*:\s*/, '');
+    return { kind: 'book', book: u.book, i: u.i, scholar: u.m.scholar, title: u.title, cite: D.bookCite(u), edition: u.m.edition, text: D.excerpt(ans.replace(/\n+/g, ' '), max || 700), partial: ans.length > (max || 700) };
+  };
+  D.FATWA_BOOKS = ['lajna', 'binbaz-majmu', 'uthaymeen-majmu', 'uthaymeen-nur', 'uthaymeen-arkan', 'fawzan-majmu'];
+
   // ---------------- مجموع الفتاوى
   D.majmuMeta = function () { return D.manifest().books.find(function (b) { return b.id === 'majmu'; }); };
   var mNorm = {};

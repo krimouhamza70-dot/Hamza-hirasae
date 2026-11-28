@@ -96,7 +96,7 @@ function ok(c, msg) { if (c) { pass++; console.log('  ✔', msg); } else { failN
   await go('quran?q=' + encodeURIComponent('كتب عليكم الصيام'));
   const qr = await p.$eval('.res', e => e.innerText);
   ok(/البقرة: ١٨٣/.test(qr), 'البحث القرآني يجد البقرة ١٨٣');
-  await go('fatwas?q=' + encodeURIComponent('تأخير الصلاة')); await idle();
+  await go('fatwas?who=binbaz&q=' + encodeURIComponent('تأخير الصلاة')); await idle();
   const fr = await p.$$eval('.res .item h4', x => x.map(e => e.innerText));
   ok(fr.length > 3 && fr.some(t => /تأخير الصلاة|الصلاة/.test(t)), 'البحث في الفتاوى: ' + fr.length + ' نتيجة، أولها: ' + fr[0]);
   await p.click('.res .item'); await p.waitForSelector('.modal .doc');
@@ -106,6 +106,23 @@ function ok(c, msg) { if (c) { pass++; console.log('  ✔', msg); } else { failN
   await p.selectOption('select[name=who]', 'majmu'); await p.fill('input[name=q]', 'العبادة هي اسم جامع'); await p.click('form.sform button'); await idle();
   const mj = await p.$eval('.res', e => e.innerText);
   ok(/المجلد ١٠/.test(mj), 'البحث في مجموع الفتاوى يجد المجلد ١٠');
+
+  console.log('5ب) فتاوى كبار العلماء من الكتب المطبوعة');
+  await go('fatwas'); await p.selectOption('select[name=who]', 'lajna'); await p.fill('input[name=q]', 'زيارة القبور'); await p.click('form.sform button'); await idle();
+  const lj = await p.$$eval('.res .item .src', x => x.map(e => e.innerText));
+  ok(lj.length > 3 && /فتاوى اللجنة الدائمة \(ج[٠-٩]+ ص[٠-٩]+/.test(lj[0]) && /فتوى رقم/.test(lj.join(' ')), 'فتاوى اللجنة الدائمة بالجزء والصفحة ورقم الفتوى: ' + lj[0]);
+  await p.click('.res .item[data-bk]'); await p.waitForSelector('.modal .doc');
+  ok(/ج\s*[0-9]*\s*:/.test(await p.$eval('.modal .doc', e => e.innerText)), 'عرض نص الفتوى بسؤالها وجوابها');
+  await p.click('.modal .close');
+  await p.selectOption('select[name=who]', 'all'); await p.fill('input[name=q]', 'تأخير الصلاة'); await p.click('form.sform button'); await idle();
+  const allSrc = await p.$$eval('.res .item .src', x => x.map(e => e.innerText).join(' | '));
+  const kinds = ['اللجنة الدائمة', 'العثيمين', 'ابن باز'].filter(k => allSrc.includes(k));
+  ok(kinds.length === 3, 'البحث في جميع الكتب يجمع أقوال: ' + kinds.join('، '));
+  await go('library/book/tawhid/2'); await idle();
+  const tw = await p.$eval('main', e => e.innerText);
+  ok(/من حقق التوحيد دخل الجنة بغير حساب/.test(tw) && /إن إبراهيم كان أمة/.test(tw), 'قارئ كتاب التوحيد يعرض الباب كاملاً');
+  await go('library/book/zad'); await idle();
+  ok(/زاد المعاد/.test(await p.$eval('main', e => e.innerText)), 'زاد المعاد متاح في المكتبة');
 
   console.log('6) الدروس');
   await go('lessons/wudu');
@@ -119,6 +136,7 @@ function ok(c, msg) { if (c) { pass++; console.log('  ✔', msg); } else { failN
   await go('assistant'); await p.fill('textarea[name=q]', 'ما حكم تأخير الصلاة؟'); await p.click('.aform button.primary'); await idle();
   await p.waitForSelector('.out .doc');
   const as = await p.$eval('.out .doc', e => e.innerText);
+  ok(/اللجنة الدائمة/.test(as) && /العثيمين/.test(as), 'أقوال العلماء تشمل اللجنة الدائمة وابن عثيمين');
   ['الجواب', 'الأدلة من القرآن', 'الأدلة من السنة', 'أقوال العلماء', 'المصادر والمراجع', 'التنبيه إلى الخلاف'].forEach(s => ok(as.includes(s), 'الإجابة تتضمن: ' + s));
   await go('assistant'); await p.fill('textarea[name=q]', 'أريد خطبة عن الموت'); await p.click('.aform button.primary'); await p.waitForTimeout(500);
   ok(/khutba\?t=/.test(p.url()), 'طلب الخطبة يحوَّل إلى مولد الخطب');

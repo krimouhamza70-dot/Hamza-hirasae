@@ -237,23 +237,47 @@
 
   // ======================================================== الفتاوى
   function vFatwas(params) {
-    var c = page('الفتاوى الشرعية', 'بحث في فتاوى الشيخ عبد العزيز بن باز رحمه الله من موقعه الرسمي، وفي مجموع فتاوى شيخ الإسلام ابن تيمية.');
+    var c = page('الفتاوى الشرعية', 'بحث في فتاوى كبار العلماء: اللجنة الدائمة، وابن باز، وابن عثيمين، والفوزان، وابن تيمية – بنصوصها ومصادرها.');
     var M = D.manifest();
     var series = M.fatwa.map(function (f) { return f.series; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
     c.innerHTML = '<form class="card sform"><div class="row"><input name="q" placeholder="ابحث بالكلمات المفتاحية، مثال: تأخير الصلاة" value="' + esc(params.q || '') + '"><button class="primary">بحث</button></div>' +
-      '<div class="row"><label>العالم<select name="who"><option value="binbaz">الشيخ ابن باز (فتاوى موقعه)</option><option value="majmu">ابن تيمية (مجموع الفتاوى)</option></select></label>' +
+      '<div class="row"><label>المصدر / العالم<select name="who"><option value="all">جميع كتب الفتاوى</option><option value="binbaz">الشيخ ابن باز – فتاوى موقعه الرسمي (مصنفة)</option>' +
+      D.libBooks('fatwa').map(function (b) { return '<option value="' + b.id + '">' + esc(b.name) + ' (' + ar(b.units) + ')</option>'; }).join('') +
+      '<option value="majmu">شيخ الإسلام ابن تيمية – مجموع الفتاوى</option></select></label>' +
       '<label>السلسلة<select name="series"><option value="">الكل</option>' + series.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select></label>' +
       '<label>الباب / الموضوع<select name="cat"><option value="">الكل</option>' + M.fatwaCats.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[0]) + ' (' + ar(x[1]) + ')</option>'; }).join('') + '</select></label>' +
-      '<label class="chk"><input type="checkbox" name="deep"> البحث في نص الجواب أيضاً</label></div></form>' +
-      '<div class="card note">يعرض القسم نصوص الفتاوى كما هي في مصادرها مع روابطها الأصلية، ولا يولّد التطبيق فتاوى. فتاوى العلماء الآخرين (ابن عثيمين، الفوزان، اللجنة الدائمة…) غير مضمنة نصياً في هذه النسخة، ومواقعهم الرسمية في قسم المكتبة. وإذا كانت المسألة تحتاج إلى فتوى خاصة بحالك فاسأل أهل العلم مباشرة.</div>' +
+      '<label class="chk"><input type="checkbox" name="deep" checked> البحث في نص الجواب أيضاً</label></div></form>' +
+      '<div class="card note">يعرض القسم نصوص الفتاوى كما هي في مصادرها المطبوعة (بالجزء والصفحة ورقم الفتوى) أو على المواقع الرسمية (بالرابط)، ولا يولّد التطبيق فتاوى. إذا اختلفت أجوبة العلماء في مسألة فاعرضها كلها، وإذا كانت المسألة تحتاج إلى فتوى خاصة بحالك فاسأل أهل العلم مباشرة.</div>' +
       '<div class="res"></div>';
     var f = $('form', c), res = $('.res', c);
     f.addEventListener('submit', function (e) { e.preventDefault(); run(); });
     f.cat.addEventListener('change', run);
-    f.who.addEventListener('change', function () { f.series.disabled = f.cat.disabled = f.who.value === 'majmu'; });
+    function syncWho() { f.series.disabled = f.cat.disabled = f.who.value !== 'binbaz'; }
+    f.who.addEventListener('change', syncWho); f.who.value = params.who || 'all'; syncWho();
     function run() {
       var q = f.q.value.trim();
-      if (f.who.value === 'majmu') {
+      var who = f.who.value;
+      if (who === 'all' || D.libBook(who)) {
+        if (!q) return;
+        var ids = who === 'all' ? D.FATWA_BOOKS : [who];
+        progress('تحميل كتب الفتاوى…');
+        var p0 = D.loadBooks(ids, function (i, n, id) { progress('تحميل ' + D.libBook(id).short + ' (' + ar(i) + '/' + ar(n) + ')…'); });
+        if (who === 'all') p0 = p0.then(function () { return D.loadFatwas(); });
+        p0.then(function () {
+          done();
+          var r = D.searchBooks(q, ids, { text: f.deep.checked, limit: 200 }).map(function (x) { return { b: x }; });
+          if (who === 'all') r = r.concat(D.searchFatwas(q, { answers: f.deep.checked, limit: 80 }).map(function (x) { return { f: x.f, sc: x.sc }; }));
+          r.sort(function (a, b) { return (b.b ? b.b.sc : b.sc) - (a.b ? a.b.sc : a.sc); });
+          var terms = D.terms(q);
+          res.innerHTML = '<div class="muted">النتائج: ' + ar(r.length) + '</div>' + r.slice(0, 250).map(function (x) {
+            if (x.f) return '<div class="item" data-id="' + esc(x.f.id) + '"><h4>' + D.highlight(x.f.title, terms) + '</h4><p>' + D.highlight(x.f.q || x.f.a, terms, 240) + '</p><div class="src">الشيخ ابن باز – ' + esc(x.f.series) + ' (الموقع الرسمي)</div></div>';
+            var u = D.bookUnit(x.b.id, x.b.i);
+            return '<div class="item" data-bk="' + u.book + '/' + u.i + '"><h4>' + D.highlight(u.title, terms) + '</h4><p>' + D.highlight(u.text.replace(/\n+/g, ' '), terms, 260) + '</p><div class="src">' + esc(u.m.scholar) + ' – ' + esc(D.bookCite(u)) + (u.sec ? ' – ' + esc(u.sec) : '') + '</div></div>';
+          }).join('');
+        }, fail);
+        return;
+      }
+      if (who === 'majmu') {
         if (!q) return;
         D.searchMajmu(q, null, function (i, n) { progress('البحث في مجموع الفتاوى (' + ar(i) + '/' + ar(n) + ')…'); }).then(function (r) { done(); renderMajmuResults(res, r, q); }, fail);
         return;
@@ -270,6 +294,8 @@
       }, fail);
     }
     res.addEventListener('click', function (e) {
+      var bkI = e.target.closest('.item[data-bk]');
+      if (bkI) { var pr = bkI.dataset.bk.split('/'); openBookUnit(D.bookUnit(pr[0], +pr[1])); return; }
       var it = e.target.closest('.item[data-id]'); if (!it) return;
       var fw = D.fatwaById(it.dataset.id); if (!fw) return;
       openFatwa(fw, res);
@@ -289,6 +315,22 @@
     $('.modal-in', box).appendChild(docView({ kind: 'fatwa', title: fw.title, html: fatwaDoc(fw) }, { history: false }));
     $('.close', box).onclick = function () { box.remove(); };
     box.addEventListener('click', function (e) { if (e.target === box) box.remove(); });
+    document.body.appendChild(box);
+  }
+  function bookUnitDoc(u) {
+    var t = u.text.split(/\n+/).map(function (x) {
+      var cls = /^س\s*\d*\s*:/.test(x) ? ' class="q"' : /^ج\s*\d*\s*:/.test(x) ? ' class="a"' : '';
+      return '<p' + cls + '>' + esc(x) + '</p>';
+    }).join('');
+    return '<h2 class="kh-title">' + esc(u.title) + '</h2><div class="lesson-meta">' + esc(u.m.scholar) + (u.sec ? ' – ' + esc(u.sec) : '') + '</div>' + t +
+      '<div class="src">المصدر: ' + esc(u.m.name) + '، ' + esc(D.bookCite(u).replace(u.m.short, '').trim()) + ' – ' + esc(u.m.edition) + '. النص من المكتبة الشاملة عبر مشروع OpenITI.</div>';
+  }
+  function openBookUnit(u) {
+    var box = IMAM.h('<div class="modal"><div class="modal-in"><button class="close no-print" aria-label="إغلاق">×</button></div></div>');
+    $('.modal-in', box).appendChild(docView({ kind: 'fatwa', title: u.title.slice(0, 90), html: bookUnitDoc(u) }, { history: false }));
+    $('.modal-in', box).appendChild(IMAM.h('<div class="card no-print"><a class="btn" href="#/library/book/' + u.book + '/' + u.i + '">فتح في قارئ الكتاب</a></div>'));
+    $('.close', box).onclick = function () { box.remove(); };
+    box.addEventListener('click', function (e) { if (e.target === box || e.target.closest('a[href^="#/"]')) box.remove(); });
     document.body.appendChild(box);
   }
   function renderMajmuResults(res, r, q) {
@@ -432,10 +474,13 @@
   // ======================================================== المكتبة
   function vLibrary(params, rest) {
     if (rest[0] === 'majmu') return majmuView(rest[1], +(rest[2] || 1));
+    if (rest[0] === 'book' && D.libBook(rest[1])) return bookView(rest[1], rest[2] === undefined ? -1 : +rest[2]);
     if (rest[0] === 'binbaz-books') return listView('كتب الشيخ ابن باز', 'فهرس كتبه على موقعه الرسمي مع روابط ملفات PDF (تتطلب الإنترنت للفتح).', D.manifest().binbazBooks.map(function (b) { return '<li><a href="' + esc(b.link) + '" target="_blank" rel="noopener">' + esc(b.title) + '</a>' + (b.pdf.length ? ' <span class="muted">– ' + b.pdf.slice(0, 40).map(function (p, i) { return '<a href="' + esc(encodeURI(p)) + '" target="_blank" rel="noopener">PDF ' + ar(i + 1) + '</a>'; }).join(' ') + '</span>' : '') + '</li>'; }));
     if (rest[0] === 'uthaymeen-books') return listView('مؤلفات الشيخ ابن عثيمين', 'فهرس الصفحات على موقعه الرسمي binothaimeen.net (تتطلب الإنترنت للفتح).', D.manifest().uthaymeenBooks.map(function (b) { return '<li><a href="' + esc(b.link) + '" target="_blank" rel="noopener">' + esc(b.title) + '</a></li>'; }));
     var c = page('المكتبة والعلماء', 'ما هو متاح نصياً في هذه النسخة وما ليس متاحاً، مع المصادر والتراخيص.');
-    c.innerHTML = '<section class="card"><h3>المراجع</h3><table class="tbl"><tr><th>المرجع</th><th>الوصف</th><th>الحالة</th></tr>' + L.refs.map(function (r) {
+    c.innerHTML = '<section class="card"><h3>كتب الفتاوى والكتب العلمية</h3><table class="tbl"><tr><th>الكتاب</th><th>المؤلف</th><th>المحتوى</th></tr>' +
+      D.libBooks().map(function (b) { return '<tr><td><a href="#/library/book/' + b.id + '">' + esc(b.name) + '</a></td><td>' + esc(b.scholar) + '</td><td>' + ar(b.units) + (b.kind === 'fatwa' ? ' فتوى/وحدة' : ' فصلاً') + (b.vols > 1 ? ' في ' + ar(b.vols) + ' جزءاً' : '') + '<div class="muted">' + esc(b.edition) + '</div></td></tr>'; }).join('') +
+      '<tr><td><a href="#/library/majmu">مجموع الفتاوى</a></td><td>شيخ الإسلام ابن تيمية</td><td>37 مجلداً</td></tr></table></section>' + '<section class="card"><h3>المراجع</h3><table class="tbl"><tr><th>المرجع</th><th>الوصف</th><th>الحالة</th></tr>' + L.refs.map(function (r) {
       var a = L.AVAIL[r.avail];
       return '<tr><td>' + (r.go ? '<a href="#/' + r.go + '">' + esc(r.t) + '</a>' : esc(r.t)) + '</td><td>' + esc(r.d) + (r.site ? ' <a href="' + r.site + '" target="_blank" rel="noopener">الموقع</a>' : '') + '</td><td><span class="av ' + a[1] + '">' + a[0] + '</span></td></tr>';
     }).join('') + '</table></section>' +
@@ -451,8 +496,37 @@
       '<li>التفاسير: مستودع spa5k/tafsir_api.</li>' +
       '<li>فتاوى الشيخ ابن باز وفهرس كتبه: مستودع rn0x/binbaz_database المأخوذ من binbaz.org.sa.</li>' +
       '<li>مجموع الفتاوى: مستودع hernanda-git/majmu_al_fatawa (kutub.io) – ترخيص CC-BY-4.0.</li>' +
+      '<li>فتاوى اللجنة الدائمة، ومجموع فتاوى ابن باز وابن عثيمين والفوزان، وكتب ابن عبد الوهاب وابن القيم وعمدة الأحكام: نصوص المكتبة الشاملة عبر مشروع OpenITI (github.com/OpenITI) – للاستعمال غير التجاري.</li>' +
       '<li>الخطوط: Amiri وNoto Naskh Arabic وTajawal – ترخيص SIL OFL.</li>' +
       '<li>تاريخ بناء المكتبة: ' + esc(D.manifest().built) + '</li></ul></section>';
+  }
+  function bookView(id, idx) {
+    var m = D.libBook(id);
+    var c = page(m.name, esc(m.scholar) + ' – ' + esc(m.edition) + ' – <a href="#/library">← المكتبة</a>');
+    progress('تحميل الكتاب…');
+    D.loadBook(id, function (i, n) { progress('تحميل الكتاب (' + ar(i) + '/' + ar(n) + ')…'); }).then(function (b) {
+      done();
+      c.innerHTML = '<form class="card row bs"><input name="q" placeholder="بحث في هذا الكتاب"><label class="chk"><input type="checkbox" name="deep" checked> في النص أيضاً</label><button class="primary">بحث</button></form><div class="res"></div><div class="reader"></div><div class="card toc"></div>';
+      var reader = $('.reader', c), resEl = $('.res', c);
+      function show(i) {
+        i = Math.max(0, Math.min(b.rows.length - 1, i));
+        var u = D.bookUnit(id, i);
+        reader.innerHTML = '<div class="card row"><a class="btn" href="#/library/book/' + id + '/' + Math.max(0, i - 1) + '">السابق</a><span class="muted">' + ar(i + 1) + ' / ' + ar(b.rows.length) + ' – ' + esc(D.bookCite(u)) + '</span><a class="btn" href="#/library/book/' + id + '/' + (i + 1) + '">التالي</a></div>';
+        reader.appendChild(docView({ kind: 'book', title: u.title.slice(0, 90), html: bookUnitDoc(u) }, { history: false }));
+      }
+      // الفهرس
+      var toc = b.rows.map(function (r, i) { return [i, m.kind === 'book' ? r[0] : r[5], r[2], r[3]]; });
+      var seen = {}, items = [];
+      toc.forEach(function (t) { var k = t[1] || ''; if (!k || (m.kind !== 'book' && seen[k])) return; seen[k] = 1; items.push(t); });
+      $('.toc', c).innerHTML = '<h3>الفهرس</h3><ul class="links">' + items.slice(0, 3000).map(function (t) { return '<li><a href="#/library/book/' + id + '/' + t[0] + '">' + esc(String(t[1]).slice(0, 90)) + '</a> <span class="muted">' + (m.vols > 1 ? ar(t[2]) + '/' : 'ص') + ar(t[3]) + '</span></li>'; }).join('') + '</ul>';
+      if (idx >= 0) show(idx); else if (m.kind === 'book') show(0);
+      $('.bs', c).onsubmit = function (e) {
+        e.preventDefault(); var q = this.q.value.trim(); if (!q) return;
+        var r = D.searchBooks(q, [id], { text: this.deep.checked, limit: 150 }), terms = D.terms(q);
+        resEl.innerHTML = '<div class="muted">النتائج: ' + ar(r.length) + '</div>' + r.map(function (x) { var u = D.bookUnit(id, x.i); return '<div class="item" data-bk="' + id + '/' + x.i + '"><h4>' + D.highlight(u.title, terms) + '</h4><p>' + D.highlight(u.text.replace(/\n+/g, ' '), terms, 240) + '</p><div class="src">' + esc(D.bookCite(u)) + '</div></div>'; }).join('');
+        resEl.onclick = function (ev) { var it = ev.target.closest('[data-bk]'); if (it) location.hash = '#/library/book/' + it.dataset.bk; };
+      };
+    }, fail);
   }
   function listView(title, sub, items) { var c = page(title, sub + ' <a href="#/library">← المكتبة</a>'); c.innerHTML = '<div class="card"><ul class="links">' + items.join('') + '</ul></div>'; }
   function majmuView(vol, pg) {
@@ -509,12 +583,21 @@
     var topics = D.matchTopics(q).filter(function (x) { return x.sc >= 10; }).slice(0, 2).map(function (x) { return x.t; });
     return D.loadAllHadith(['bukhari', 'muslim', 'riyad', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah'], function (i, n) { progress('تحميل المصادر (' + ar(i) + '/' + ar(n) + ')…'); })
       .then(function () { return D.loadFatwas(); })
+      .then(function () { return D.loadBooks(D.FATWA_BOOKS, function (i, n, id) { progress('تحميل كتب الفتاوى: ' + D.libBook(id).short + ' (' + ar(i) + '/' + ar(n) + ')…'); }); })
       .then(function () {
         var ayat = D.searchQuran(q, 5).map(function (r) { return G.ayahFromDB(r.s, r.a); });
         var hs = D.searchHadith(q, { limit: 40, grades: new Set(['s', 'h']) }).map(function (r) { return D.hadithItem(r.c, r.idx); }).filter(function (h) { return h.text.length < 1600; }).slice(0, 5)
           .map(function (h) { return { text: G.trimIsnad(h.text), src: [{ c: h.c, name: h.col, dn: h.dn, g: h.g, gt: h.gt }] }; });
         var fs = D.searchFatwas(q, { limit: 4 }).map(function (r) { var a = D.stripFatwaIntro(r.f.a); return { kind: 'fatwa', scholar: 'الشيخ عبد العزيز بن باز رحمه الله', id: r.f.id, title: r.f.title, series: r.f.series, link: r.f.link, text: D.excerpt(a, 700), partial: a.length > 700, full: a }; });
-        return { topics: topics, ayat: ayat, hadith: hs, fatwas: fs };
+        // أقرب جواب من كل جهة إفتاء (لإظهار أقوال العلماء ومواضع الاتفاق والاختلاف)
+        var bq = [], seenB = {};
+        D.searchBooks(q, D.FATWA_BOOKS, { limit: 60 }).forEach(function (x) {
+          var grp = x.id.indexOf('uthaymeen') === 0 ? 'uthaymeen' : x.id;
+          if (seenB[grp] >= (grp === 'lajna' ? 2 : 1)) return;
+          seenB[grp] = (seenB[grp] || 0) + 1;
+          bq.push(D.bookQuote(D.bookUnit(x.id, x.i), 700));
+        });
+        return { topics: topics, ayat: ayat, hadith: hs, fatwas: fs, books: bq };
       });
   }
   function answer(q, useAI, out) {
@@ -523,7 +606,7 @@
       // نصوص الموضوعات المعدة مقدمة على نتائج البحث الآلي
       var tA = [], tH = [], tQ = [];
       R.topics.forEach(function (t) { t.points.forEach(function (p) { tA = tA.concat(p.ayat); tH = tH.concat(p.hadith); tQ = tQ.concat(p.quotes); }); tQ = tQ.concat(t.quotes || []); });
-      var M = { Q: dedupe(tA.slice(0, 5).concat(R.ayat), function (a) { return a.ref; }).slice(0, 7), H: dedupe(tH.slice(0, 5).concat(R.hadith), function (h) { return h.src[0].c + h.src[0].dn; }).slice(0, 8), S: R.fatwas.concat(tQ).slice(0, 6) };
+      var M = { Q: dedupe(tA.slice(0, 5).concat(R.ayat), function (a) { return a.ref; }).slice(0, 7), H: dedupe(tH.slice(0, 5).concat(R.hadith), function (h) { return h.src[0].c + h.src[0].dn; }).slice(0, 8), S: R.fatwas.slice(0, 2).concat(R.books, tQ, R.fatwas.slice(2)).slice(0, 9) };
       if (useAI) {
         var pr = AI.answerPrompt(q, M, R.topics.length ? 'ملخص الموضوع المعد: ' + R.topics[0].intro : '');
         progress('يصوغ المحرك الذكي الإجابة…');
@@ -542,10 +625,13 @@
       if (R.topics[0]) h.push('<p><b>من الدرس المعدّ «' + esc(R.topics[0].title) + '»:</b> ' + esc(R.topics[0].intro) + ' <a href="#/lessons/' + R.topics[0].id + '">فتح الدرس كاملاً</a></p>');
       h.push('<h3>٢. الأدلة من القرآن</h3>' + (M.Q.length ? M.Q.map(function (a) { return G.ayahHTML(a); }).join('') : '<p class="muted">لم تُسترجع آيات مطابقة.</p>'));
       h.push('<h3>٣. الأدلة من السنة</h3>' + (M.H.length ? M.H.map(function (x) { return G.hadithHTML(x); }).join('') : '<p class="muted">لم تُسترجع أحاديث صحيحة مطابقة.</p>'));
-      h.push('<h3>٤. أقوال العلماء</h3>' + (M.S.length > 1 ? M.S.slice(1).map(function (x) { return G.quoteHTML(x); }).join('') : '<p class="muted">لا توجد أقوال إضافية مسترجعة.</p>'));
+      var others = M.S.filter(function (x) { return x !== R.fatwas[0]; });
+      h.push('<h3>٤. أقوال العلماء</h3>' + (others.length ? '<p class="muted">أقرب ما وُجد في فتاوى اللجنة الدائمة وابن باز وابن عثيمين والفوزان بحسب ألفاظ السؤال:</p>' + others.map(function (x) { return G.quoteHTML(x); }).join('') : '<p class="muted">لا توجد أقوال إضافية مسترجعة.</p>'));
       h.push(sourcesList(M));
       var khilaf = [];
       R.topics.forEach(function (t) { [t.intro].concat(t.points.map(function (p) { return p.body.join(' '); })).forEach(function (s) { s.split(/[.؛]/).forEach(function (x) { if (/خلاف|اختلف/.test(x)) khilaf.push(x.trim()); }); }); });
+      var who = {}; M.S.forEach(function (x) { who[x.scholar] = 1; });
+      if (Object.keys(who).length > 1) khilaf.push('عُرضت أعلاه أقوال ' + Object.keys(who).length + ' جهات إفتاء/علماء؛ قارن بين أجوبتهم، فإن اختلفت فالمسألة محل اجتهاد ونظر');
       h.push('<h3>٦. التنبيه إلى الخلاف</h3>' + (khilaf.length ? '<ul>' + khilaf.slice(0, 4).map(function (x) { return '<li>' + esc(x) + '.</li>'; }).join('') + '</ul>' : '<p>لم تتضمن المصادر المسترجعة إشارة صريحة إلى خلاف في هذه المسألة، وهذا لا يعني انتفاءه؛ فإن كانت المسألة دقيقة أو نازلة فيُرجع إلى أهل العلم.</p>'));
       h.push('<div class="note">هذه إجابة استرجاعية: النصوص منقولة حرفياً من مصادرها، والربط بينها وبين السؤال آلي بالبحث في الألفاظ، فتحقق من مطابقتها.</div>');
       show(h.join(''), 'الوضع المحلي: استرجاع من المصادر الموثقة دون ذكاء اصطناعي.');
@@ -557,7 +643,7 @@
     var items = [];
     M.Q.forEach(function (a) { items.push('القرآن الكريم، سورة ' + a.sname + ' ' + a.a1 + (a.a2 !== a.a1 ? '–' + a.a2 : '')); });
     M.H.forEach(function (h) { items.push(D.hadithSourceLine(h.src, h.via)); });
-    M.S.forEach(function (q) { items.push(q.kind === 'fatwa' ? 'فتاوى ابن باز – ' + q.series + ': «' + q.title + '» ' + q.link : q.kind === 'majmu' ? 'مجموع الفتاوى ' + q.vol + '/' + q.page : q.book + ' – ' + q.sname + ' ' + q.ref); });
+    M.S.forEach(function (q) { items.push(q.kind === 'book' ? q.scholar + ': ' + q.cite : q.kind === 'fatwa' ? 'فتاوى ابن باز – ' + q.series + ': «' + q.title + '» ' + q.link : q.kind === 'majmu' ? 'مجموع الفتاوى ' + q.vol + '/' + q.page : q.book + ' – ' + q.sname + ' ' + q.ref); });
     return '<h3>٥. المصادر والمراجع</h3><ol class="srcs">' + items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>';
   }
 
@@ -628,7 +714,7 @@
       '<div class="card"><h3>النسخ الاحتياطي والاسترجاع</h3><p class="muted">يشمل المحفوظات والسجل والإعدادات (دون مفتاح API).</p><div class="row"><button class="backup">تنزيل نسخة احتياطية</button><label class="btn">استرجاع من ملف<input type="file" class="restore" accept=".json" hidden></label></div></div>' +
       '<div class="card"><h3>تحديث المكتبة الشرعية</h3><p class="muted">عند الاتصال بالإنترنت يمكن تنزيل حزم بيانات محدثة أو إضافية (مثل فتاوى علماء آخرين) من عنوان التحديث، فتُخزن محلياً وتُقدَّم على البيانات المرفقة. يجب أن يحتوي العنوان على ملف manifest.json يسرد الحزم.</p>' +
       '<div class="row"><label>عنوان التحديث<input class="uurl" value="' + esc(s.settings.updateUrl) + '"></label><button class="upd">التحقق من التحديثات</button><button class="updclear">إزالة الحزم المحدثة</button></div><div class="updlog muted"></div></div>' +
-      '<div class="card"><h3>حول التطبيق</h3><p>«الإمام» – العلم الشرعي على منهج الكتاب والسنة. الإصدار 1.0.0. أداة مساعدة للإمام والخطيب وطالب العلم، لا تغني عن الرجوع إلى أهل العلم.</p><p><a href="#/library">مصادر البيانات وتراخيصها</a> – <a href="guide.html" target="_blank">دليل الاستعمال</a></p></div>';
+      '<div class="card"><h3>حول التطبيق</h3><p>«الإمام» – العلم الشرعي على منهج الكتاب والسنة. الإصدار 1.1.0. أداة مساعدة للإمام والخطيب وطالب العلم، لا تغني عن الرجوع إلى أهل العلم.</p><p><a href="#/library">مصادر البيانات وتراخيصها</a> – <a href="guide.html" target="_blank">دليل الاستعمال</a></p></div>';
     var f = $('.aiform', c);
     f.provider.value = ai.provider;
     f.provider.onchange = function () { if (f.provider.value === 'anthropic' && !/^claude/.test(f.model.value)) f.model.value = 'claude-opus-5-5'; };
