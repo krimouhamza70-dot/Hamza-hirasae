@@ -7,7 +7,7 @@ ROOT=..
 rm -rf stage && mkdir -p stage ../dist
 # ١) المشغّل
 x86_64-w64-mingw32-windres launcher.rc -O coff -o res.o
-x86_64-w64-mingw32-gcc -municode -mwindows -O2 -s launcher.c res.o -o AlImam.exe -lshlwapi -lshell32 -ladvapi32
+x86_64-w64-mingw32-gcc -municode -mwindows -O2 -s -Wall launcher.c updater.c res.o -o AlImam.exe -lshlwapi -lshell32 -ladvapi32 -lurlmon -lwininet -lbcrypt
 # ٢) ملفات التطبيق (دون أدوات الاختبار)
 cp -r $ROOT/app stage/app
 # أدوات الاختبار ليست جزءاً من التطبيق

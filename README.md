@@ -8,7 +8,7 @@
 
 ## التثبيت
 
-نزّل [`dist/AlImam-Setup-1.2.0.exe`](dist/AlImam-Setup-1.2.0.exe) وشغّله، فتظهر أيقونة «الإمام» على سطح المكتب.
+نزّل [`dist/AlImam-Setup-1.3.0.exe`](dist/AlImam-Setup-1.3.0.exe) وشغّله، فتظهر أيقونة «الإمام» على سطح المكتب.
 دليل الاستعمال: [`app/guide.html`](app/guide.html) (ويُثبَّت معه بصيغة PDF).
 
 المتطلبات: Windows 10/11 (64 بت). تُعرض الواجهة في نافذة مستقلة عبر Microsoft Edge المثبت مسبقاً في Windows.
@@ -52,6 +52,22 @@
 - الوضع الذكي (اختياري) لا يسمح للمحرك بكتابة النصوص الشرعية؛ يضع رموزاً يستبدلها التطبيق بالنص الموثق،
   ويحذف أي آية يكتبها المحرك من عنده ويعلّم أي حديث غير موثق.
 
+## التحديث دون تنزيل المثبّت
+
+عند فتح التطبيق من أيقونته يقرأ المشغّل `updates/latest.json` من فرع `main` على GitHub؛ فإن وُجد إصدار أحدث
+سأل المستخدم، ثم نزّل حزمة الملفات المتغيرة فقط، وتحقق من بصمتها SHA-256، وفكّها فوق مجلد التطبيق (دون صلاحيات المسؤول).
+
+إصدار تحديث جديد:
+
+```bash
+# بعد إيداع التغييرات؛ --base هو commit الإصدار الذي يملكه المستخدمون (آخر مثبّت كامل)
+python3 build/make_update.py --version 1.3.1 --base <commit> --notes "ما الجديد"
+git add app/version.json app/js/version.js updates/ && git commit -m "تحديث 1.3.1"
+# ثم دمج الفرع في main ليصل التحديث إلى المستخدمين
+```
+
+الحزمة تراكمية منذ الإصدار الأساس، وتُسجَّل الملفات المحذوفة في `_remove.txt`. تغيير المشغّل نفسه (`windows/*.c`) يتطلب مثبّتاً كاملاً.
+
 ## البنية
 
 ```
@@ -76,7 +92,8 @@ bash build/fetch_sources.sh                    # تنزيل المصادر
 python3 build/build_data.py                    # بناء حزم app/data
 python3 build/build_books.py                   # كتب الفتاوى والكتب العلمية (OpenITI)
 node --max-old-space-size=8000 build/resolve_topics.js   # التحقق من الموضوعات وبناء topics.js
-node test/functional.js && node test/ai-mode.js && node test/import-books.js   # الاختبارات
+node test/functional.js && node test/ai-mode.js && node test/import-books.js && node test/update-ui.js   # الاختبارات
+gcc -I windows test/update_core_test.c -o /tmp/uct && /tmp/uct && bash test/update_e2e.sh /tmp/upd-test
 bash windows/build.sh                          # بناء المثبّت (mingw-w64 + nsis)
 ```
 

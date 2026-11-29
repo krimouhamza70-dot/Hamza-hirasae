@@ -759,9 +759,12 @@
       '<div class="row"><label>مفتاح API<input name="key" type="password" value="' + esc(ai.key) + '" autocomplete="off"></label><label>عنوان الخدمة (اختياري)<input name="endpoint" placeholder="يُترك فارغاً للعنوان الافتراضي" value="' + esc(ai.endpoint) + '"></label></div>' +
       '<div class="row"><button class="primary">حفظ</button><button type="button" class="test">اختبار الاتصال</button><button type="button" class="clearkey">حذف المفتاح</button></div></form>' +
       '<div class="card"><h3>النسخ الاحتياطي والاسترجاع</h3><p class="muted">يشمل المحفوظات والسجل والإعدادات والكتب المستوردة (دون مفتاح API).</p><div class="row"><button class="backup">تنزيل نسخة احتياطية</button><label class="btn">استرجاع من ملف<input type="file" class="restore" accept=".json" hidden></label></div></div>' +
+      '<div class="card"><h3>الإصدار والتحديثات</h3><p>الإصدار الحالي: <b>' + esc(window.IMAM_VERSION || '') + '</b></p>' +
+      '<p class="muted">يتحقق التطبيق تلقائياً عند فتحه من أيقونته من وجود إصدار أحدث، فإن وُجد سألك قبل تنزيله، ثم ينزّل الملفات المتغيرة فقط (لا المثبّت كاملاً) ويتحقق من سلامتها ويثبّتها. لا شيء يُنزَّل دون موافقتك، ولا يحتاج صلاحيات المسؤول.</p>' +
+      '<div class="row"><button class="chkver">التحقق الآن من وجود إصدار أحدث</button></div><div class="verlog muted"></div></div>' +
       '<div class="card"><h3>تحديث المكتبة الشرعية</h3><p class="muted">عند الاتصال بالإنترنت يمكن تنزيل حزم بيانات محدثة أو إضافية (مثل فتاوى علماء آخرين) من عنوان التحديث، فتُخزن محلياً وتُقدَّم على البيانات المرفقة. يجب أن يحتوي العنوان على ملف manifest.json يسرد الحزم.</p>' +
       '<div class="row"><label>عنوان التحديث<input class="uurl" value="' + esc(s.settings.updateUrl) + '"></label><button class="upd">التحقق من التحديثات</button><button class="updclear">إزالة الحزم المحدثة</button></div><div class="updlog muted"></div></div>' +
-      '<div class="card"><h3>حول التطبيق</h3><p>«الإمام» – العلم الشرعي على منهج الكتاب والسنة. الإصدار 1.2.0. أداة مساعدة للإمام والخطيب وطالب العلم، لا تغني عن الرجوع إلى أهل العلم.</p><p><a href="#/library">مصادر البيانات وتراخيصها</a> – <a href="guide.html" target="_blank">دليل الاستعمال</a></p></div>';
+      '<div class="card"><h3>حول التطبيق</h3><p>«الإمام» – العلم الشرعي على منهج الكتاب والسنة. الإصدار ' + esc(window.IMAM_VERSION || '') + '. أداة مساعدة للإمام والخطيب وطالب العلم، لا تغني عن الرجوع إلى أهل العلم.</p><p><a href="#/library">مصادر البيانات وتراخيصها</a> – <a href="guide.html" target="_blank">دليل الاستعمال</a></p></div>';
     var f = $('.aiform', c);
     f.provider.value = ai.provider;
     f.provider.onchange = function () { if (f.provider.value === 'anthropic' && !/^claude/.test(f.model.value)) f.model.value = 'claude-opus-5-5'; };
@@ -790,7 +793,23 @@
       }).catch(function (e) { IMAM.toast('تعذر الاسترجاع: ' + e.message, 'err'); });
     };
     $('.upd', c).onclick = function () { s.settings.updateUrl = $('.uurl', c).value.trim(); IMAM.store.save(); checkUpdates(s.settings.updateUrl, $('.updlog', c)); };
+    $('.chkver', c).onclick = function () {
+      var log = $('.verlog', c);
+      if (!navigator.onLine) { log.textContent = 'لا يوجد اتصال بالإنترنت.'; return; }
+      log.textContent = 'جارٍ التحقق…';
+      fetch(s.settings.updateUrl.replace(/\/+$/, '') + '/latest.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('لا توجد معلومات تحديث منشورة (' + r.status + ')'); return r.json(); }).then(function (j) {
+        var cmp = verCmp(j.version, window.IMAM_VERSION || '0');
+        if (cmp <= 0) { log.textContent = 'أنت على أحدث إصدار (' + (window.IMAM_VERSION || '') + ').'; return; }
+        log.innerHTML = 'يتوفر الإصدار <b>' + esc(j.version) + '</b>' + (j.size ? ' (نحو ' + (j.size / 1048576).toFixed(1) + ' ميغابايت)' : '') + '.<br>' + esc(j.notes || '') +
+          '<br>أغلق نافذة التطبيق ثم افتحه من أيقونته على سطح المكتب، فيعرض عليك تثبيت التحديث.';
+      }).catch(function (e) { log.textContent = 'تعذر التحقق: ' + e.message; });
+    };
     $('.updclear', c).onclick = function () { IMAM.packClear().then(function () { IMAM.toast('أزيلت الحزم المحدثة؛ أعد تشغيل التطبيق'); }); };
+  }
+  function verCmp(a, b) {
+    var x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for (var i = 0; i < Math.max(x.length, y.length); i++) { var d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; }
+    return 0;
   }
   function checkUpdates(base, log) {
     if (!navigator.onLine) { log.textContent = 'لا يوجد اتصال بالإنترنت.'; return; }

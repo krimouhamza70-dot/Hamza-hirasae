@@ -3,15 +3,22 @@
  * يفتح واجهة التطبيق (app\index.html) في نافذة مستقلة عبر Microsoft Edge (WebView المضمن في Windows 10/11)
  * بوضع التطبيق --app دون شريط عناوين، وبملف تعريف خاص بالتطبيق لحفظ المحفوظات محلياً.
  * إن لم يوجد Edge يجرب Google Chrome، ثم المتصفح الافتراضي.
- * البناء: x86_64-w64-mingw32-gcc -municode -mwindows -O2 launcher.c res.o -o AlImam.exe -lshlwapi -lshell32
+ * بعد فتح النافذة يتحقق من وجود تحديث (انظر updater.c) ويعرضه على المستخدم.
+ * البناء: x86_64-w64-mingw32-gcc -municode -mwindows -O2 launcher.c updater.c res.o -o AlImam.exe -lshlwapi -lshell32 -ladvapi32 -lurlmon -lwininet -lbcrypt
  */
+#ifndef UNICODE
 #define UNICODE
+#endif
+#ifndef _UNICODE
 #define _UNICODE
+#endif
 #include <windows.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <stdio.h>
 #include <wchar.h>
+
+void check_updates(const wchar_t *dir, const wchar_t *userdir);
 
 static int file_exists(const wchar_t *p) {
   DWORD a = GetFileAttributesW(p);
@@ -77,6 +84,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, LPWSTR cmd, int show) {
   if (SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local) != S_OK) GetTempPathW(MAX_PATH, local);
   swprintf(prof, MAX_PATH, L"%ls\\AlImam", local);
   CreateDirectoryW(prof, NULL);
+  wchar_t userdir[MAX_PATH];
+  wcscpy(userdir, prof);
   wcscat(prof, L"\\Profile");
   CreateDirectoryW(prof, NULL);
 
@@ -89,11 +98,12 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, LPWSTR cmd, int show) {
     ZeroMemory(&si, sizeof si); si.cb = sizeof si; ZeroMemory(&pi, sizeof pi);
     if (CreateProcessW(NULL, line, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi)) {
       CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+      check_updates(dir, userdir);
       return 0;
     }
   }
   /* بديل أخير: المتصفح الافتراضي */
-  if ((INT_PTR)ShellExecuteW(NULL, L"open", url, NULL, NULL, SW_SHOWNORMAL) > 32) return 0;
+  if ((INT_PTR)ShellExecuteW(NULL, L"open", url, NULL, NULL, SW_SHOWNORMAL) > 32) { check_updates(dir, userdir); return 0; }
   MessageBoxW(NULL, L"تعذر تشغيل واجهة التطبيق. يحتاج «الإمام» إلى Microsoft Edge (مثبت افتراضياً في Windows 10 و11) أو Google Chrome.",
               L"الإمام", MB_ICONERROR | MB_RTLREADING | MB_RIGHT);
   return 2;
