@@ -35,6 +35,12 @@
     return s;
   }
   D.score = score;
+  D.hasPhrase = function (nt, phrase) {
+    var ph = norm(phrase).replace(/^ال/, '');
+    if (!ph) return false;
+    var re = new RegExp('(^|\\s)(و|ف|ب|ل|ك)?(ال|لل)?' + ph.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s|$|ه|ها|هم|هما|ين|ات)');
+    return re.test(nt);
+  };
   D.highlight = function (text, terms, max) {
     var esc = IMAM.esc;
     if (max && text.length > max) {
@@ -199,17 +205,22 @@
   D.excerpt = function (t, max) {
     max = max || 450;
     if (t.length <= max) return t;
-    var c = t.slice(0, max), b = Math.max(c.lastIndexOf('.'), c.lastIndexOf('؛'), c.lastIndexOf('،'));
+    var c = t.slice(0, max), b = Math.max(c.lastIndexOf('.'), c.lastIndexOf('؛'), c.lastIndexOf('،'), c.lastIndexOf('؟'));
     return (b > max * 0.5 ? c.slice(0, b + 1) : c) + ' …';
   };
 
   // ---------------- كتب الفتاوى والكتب العلمية (OpenITI)
   D.libBooks = function (kind) { return (D.manifest().libbooks || []).filter(function (b) { return !kind || b.kind === kind; }); };
-  D.libBook = function (id) { return (D.manifest().libbooks || []).find(function (b) { return b.id === id; }); };
+  var userBooks = [];
+  D.userBooks = function () { return userBooks; };
+  D.refreshUserBooks = function () { return IMAM.imp ? IMAM.imp.list().then(function (l) { userBooks = l; delete bk.__none; Object.keys(bk).forEach(function (k) { if (k.indexOf('u-') === 0 && !l.some(function (m) { return m.id === k; })) delete bk[k]; }); return l; }) : Promise.resolve([]); };
+  D.libBook = function (id) { return (D.manifest().libbooks || []).concat(userBooks).find(function (b) { return b.id === id; }); };
+  D.userBookIds = function () { return userBooks.map(function (b) { return b.id; }); };
   var bk = {};
   D.loadBook = function (id, onProgress) {
     if (bk[id]) return Promise.resolve(bk[id]);
     var m = D.libBook(id), rows = [], i = 0;
+    if (m && m.user) return IMAM.imp.rows(id).then(function (r) { bk[id] = { m: m, rows: r, nt: r.map(function (x) { return norm(x[0]); }), nx: null }; return bk[id]; });
     var seq = [];
     for (var k = 0; k < m.parts; k++) seq.push(k);
     return seq.reduce(function (p, k) {
@@ -246,16 +257,32 @@
     return res.slice(0, opts.limit || 300);
   };
   D.bookCite = function (u) {
-    var m = u.m, loc = m.vols > 1 ? 'ج' + IMAM.ar(u.v) + ' ص' + IMAM.ar(u.p) : 'ص' + IMAM.ar(u.p);
-    if (u.pe && u.pe !== u.p) loc += '–' + IMAM.ar(u.pe);
-    return m.short + ' (' + loc + ')' + (u.no ? '، فتوى رقم (' + IMAM.ar(u.no) + ')' : '');
+    var m = u.m, loc;
+    if (!u.p) loc = 'المقطع ' + IMAM.ar(u.i + 1);
+    else { loc = m.vols > 1 ? 'ج' + IMAM.ar(u.v) + ' ص' + IMAM.ar(u.p) : 'ص' + IMAM.ar(u.p); if (u.pe && u.pe !== u.p) loc += '–' + IMAM.ar(u.pe); }
+    return (m.user ? '«' + m.short + '» – ' + m.scholar : m.short) + ' (' + loc + ')' + (u.no ? '، فتوى رقم (' + IMAM.ar(u.no) + ')' : '');
   };
   D.bookQuote = function (u, max) {
-    var t = u.text.replace(/^(السؤال[^\n]*\n)/, '');
-    var parts = /ج\s*\d*\s*:/.exec(t);
-    var ans = parts ? t.slice(parts.index) : t.replace(/^فأجاب[^:]*:\s*/, '');
-    return { kind: 'book', book: u.book, i: u.i, scholar: u.m.scholar, title: u.title, cite: D.bookCite(u), edition: u.m.edition, text: D.excerpt(ans.replace(/\n+/g, ' '), max || 700), partial: ans.length > (max || 700) };
+    max = max || 700;
+    var t = u.text, question = '', ans = t;
+    if (u.m.kind === 'fatwa') {
+      var QR = /(?:^|\n)\s*(?:س\s*\d*|سؤال|السؤال)\s*[:：]\s*([\s\S]*?)(?=\n\s*(?:ج\s*\d*|الجواب|جواب)\s*[:：])/;
+      var qm = QR.exec(t), jm = /(?:^|\n)\s*(?:ج\s*\d*|الجواب|جواب)\s*[:：]\s*/.exec(t), fa = /فأجاب[^:\n]{0,40}:\s*/.exec(t);
+      var tq = /^\(?\d*\)?\s*سئل/.test(u.title) ? u.title.replace(/^\(?\d+\)?\s*/, '').replace(/^سئل[^:]{0,60}:\s*/, '') : '';
+      if (qm && jm) { question = qm[1]; ans = t.slice(jm.index + jm[0].length); }
+      else if (fa && fa.index < 900) { question = (tq + ' ' + t.slice(0, fa.index)).trim(); ans = t.slice(fa.index + fa[0].length); }
+      else if (jm) { question = tq || t.slice(0, jm.index); ans = t.slice(jm.index + jm[0].length); }
+      else { question = tq; }
+      ans = ans.replace(/\n\s*(وبالله التوفيق[\s\S]*)$/, '');
+    }
+    if (!question && u.m.kind === 'fatwa' && /[؟?]\s*$/.test(u.title) && !/^مقطع|^صفحة/.test(u.title)) question = u.title.replace(/^\(?\d+\)?\s*/, '');
+    ans = D.stripFatwaIntro(ans);
+    question = question.replace(/\s+/g, ' ').trim().replace(/^س\s*\d+\s*[:：]\s*/, '').replace(/^سئل[^:：]{0,80}[:：]\s*/, '');
+    if (question.length > 260) question = question.slice(0, 250) + ' …';
+    ans = ans.replace(/\n+/g, ' ').trim();
+    return { kind: 'book', book: u.book, i: u.i, scholar: u.m.scholar, user: !!u.m.user, bookName: u.m.name, title: u.title, question: question, cite: D.bookCite(u), edition: u.m.edition, text: D.excerpt(ans, max), partial: ans.length > max };
   };
+  D.SCHOLAR_BOOKS = ['zad', 'dawa', 'wabil'];
   D.FATWA_BOOKS = ['lajna', 'binbaz-majmu', 'uthaymeen-majmu', 'uthaymeen-nur', 'uthaymeen-arkan', 'fawzan-majmu'];
 
   // ---------------- مجموع الفتاوى

@@ -1,0 +1,70 @@
+// اختبار استيراد الكتب بكل الصيغ واستعمالها مراجعَ: node test/import-books.js
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(c ? '  ✔' : '  ✘', m); };
+const FX = f => path.resolve(__dirname, 'fixtures', f);
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ acceptDownloads: true });
+  await ctx.route(/^https?:/, r => r.abort());
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const url = 'file://' + path.resolve(__dirname, '../app/index.html');
+  const idle = () => p.waitForFunction(() => document.getElementById('busy').hidden, null, { timeout: 120000 });
+  async function imp(file, author, kind, pagepos, name) {
+    await p.goto(url + '#/library/import'); await p.waitForSelector('.impf');
+    if (kind) await p.selectOption('select[name=kind]', kind);
+    if (pagepos) await p.selectOption('select[name=pagepos]', pagepos);
+    await p.setInputFiles('input[name=file]', FX(file)); await p.click('.impf button.primary');
+    await idle(); await p.waitForSelector('.savef, .prev .warn', { timeout: 60000 });
+    const h = await p.$eval('.prev', e => e.innerText);
+    if (!await p.$('.savef')) return { h, main: '' };
+    await p.fill('.savef input[name=author]', author);
+    if (name) await p.fill('.savef input[name=name]', name);
+    await p.click('.savef button.primary'); await idle();
+    await p.waitForFunction(() => /#\/library\/book\/u-/.test(location.hash), null, { timeout: 30000 }); await idle();
+    await p.waitForSelector('.toc');
+    return { h, main: await p.$eval('main', e => e.innerText) };
+  }
+  console.log('1) الاستيراد بكل الصيغ');
+  const t = await imp('birr-test.txt', 'مؤلف اختبار', null, 'start', 'كتاب في بر الوالدين');
+  ok(/٣ وحدة/.test(t.h) && /أرقام الصفحات مكتشفة/.test(t.h), 'TXT: ثلاثة أبواب بأرقام الصفحات');
+  ok(/باب فضل بر الوالدين/.test(t.main) && /ص٥/.test(t.main), 'TXT: الفهرس يعرض الباب والصفحة');
+  const d = await imp('sadaqa-test.docx', 'مؤلف اختبار');
+  ok(/٢ وحدة/.test(d.h) && /Word/.test(d.h) && /فصل في فضل الصدقة/.test(d.main), 'Word: فصلان بعناوينهما');
+  const e = await imp('adab-test.epub', 'مؤلف اختبار');
+  ok(/EPUB/.test(e.h) && /باب آداب السلام/.test(e.main), 'EPUB: الأبواب من فصول الكتاب');
+  const pd = await imp('siyam-test.pdf', 'مؤلف اختبار');
+  ok(/PDF/.test(pd.h) && /الصيام جنة من النار/.test(pd.h) && /آداب الصائم/.test(pd.h), 'PDF: استخراج النص العربي وتصحيح ترتيبه');
+  ok(/الصيام/.test(pd.main), 'PDF: وحدة لكل صفحة');
+  const o = await imp('qawaid-openiti.txt', 'الإمام محمد بن عبد الوهاب');
+  ok(/OpenITI/.test(o.h) && /الحنيفية ملة إبراهيم/.test(o.main), 'ملف الشاملة (OpenITI) بنصه');
+  const n = await p.evaluate(() => IMAM.db.userBooks().length);
+  ok(n === 5, 'خمسة كتب مستوردة محفوظة (' + n + ')');
+
+  console.log('2) الاستعمال مرجعاً');
+  await p.goto(url + '#/library'); await p.waitForTimeout(400);
+  ok(/كتبي المستوردة/.test(await p.$eval('main', e => e.innerText)) && (await p.$$('.tbl.ub tr')).length === 6, 'تظهر في المكتبة');
+  await p.goto(url + '#/fatwas'); await p.waitForTimeout(300);
+  await p.selectOption('select[name=who]', 'user'); await p.fill('input[name=q]', 'العقوق'); await p.click('form.sform button'); await idle();
+  const fr = await p.$eval('.res', e => e.innerText);
+  ok(/التحذير من العقوق/.test(fr) && /«كتاب في بر الوالدين/.test(fr) && /\(ص٦\)/.test(fr), 'البحث في الكتب المستوردة مع الإحالة بالصفحة');
+  const gen = (o) => p.evaluate(async (o) => { const t = IMAM.db.topic('birr'); const r = await IMAM.gen.khutba(Object.assign({ title: t.title, minutes: 20, topic: t, quotes: true }, o)); return r.html; }, o);
+  const k = await gen({ userBooks: true });
+  ok(/كتاب في بر الوالدين/.test(k) && /وجاء في كتاب/.test(k), 'الخطبة تقتبس من الكتاب المستورد');
+  const k2 = await gen({ userBooks: false });
+  ok(!/كتاب في بر الوالدين/.test(k2), 'إيقاف «كتبي المستوردة» يستبعدها');
+  ok(!/data-ref="T:/.test(k2), 'لا تفسير في الخطبة افتراضياً');
+  const k3 = await gen({ tafsir: true });
+  ok(/data-ref="T:/.test(k3), 'التفسير يُدرج عند طلبه');
+
+  console.log('3) النسخ الاحتياطي يشمل الكتب، والحذف والاسترجاع');
+  await p.goto(url + '#/settings'); await p.waitForTimeout(300);
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.backup')]);
+  const bp = path.join(process.env.OUT || '/tmp', 'imam-backup-books.json'); await dl.saveAs(bp);
+  const j = JSON.parse(fs.readFileSync(bp, 'utf8'));
+  ok(j.userBooks && j.userBooks.length === 5, 'النسخة الاحتياطية تحوي الكتب المستوردة');
+  await p.evaluate(async () => { const all = IMAM.db.userBooks().slice(); for (const m of all) await IMAM.imp.remove(m.id); });
+  ok(await p.evaluate(() => IMAM.db.userBooks().length) === 0, 'حذف الكتب');
+  await p.setInputFiles('.restore', bp); await p.waitForTimeout(1500);
+  ok(await p.evaluate(() => IMAM.db.userBooks().length) === 5, 'استرجاع الكتب من النسخة الاحتياطية');
+  ok(errs.length === 0, 'لا أخطاء JavaScript' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  console.log(`النتيجة: ${pass} ناجح، ${fail} فاشل`); await b.close(); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });

@@ -10,6 +10,7 @@ x86_64-w64-mingw32-windres launcher.rc -O coff -o res.o
 x86_64-w64-mingw32-gcc -municode -mwindows -O2 -s launcher.c res.o -o AlImam.exe -lshlwapi -lshell32 -ladvapi32
 # ٢) ملفات التطبيق (دون أدوات الاختبار)
 cp -r $ROOT/app stage/app
+# أدوات الاختبار ليست جزءاً من التطبيق
 rm -f stage/app/data/manifest.json
 # ٣) دليل الاستعمال PDF
 node -e "

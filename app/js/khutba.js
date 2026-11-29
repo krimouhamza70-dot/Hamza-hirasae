@@ -35,7 +35,16 @@
     else if (q.kind === 'majmu') src = esc('مجموع الفتاوى لابن تيمية (' + ar(parseInt(q.vol, 10)) + '/' + ar(q.page) + ')');
     else src = esc(q.book + '، تفسير سورة ' + q.sname + '، الآية ' + ar(q.ref.split(':')[1]));
     var ref = q.kind === 'book' ? 'B:' + q.book + ':' + q.i : q.kind === 'fatwa' ? 'F:' + q.id : q.kind === 'majmu' ? 'M:' + q.vol + '/' + q.page : 'T:' + q.ed + ':' + q.ref;
-    return '<div class="blk quote" data-ref="' + esc(ref) + '"><span class="lead">قال ' + esc(q.scholar) + ':</span> <span class="qq">«' + esc(q.text) + '»</span>' +
+    var isLajna = /اللجنة الدائمة/.test(q.scholar || '');
+    var lead, body;
+    if (q.question && q.kind !== 'tafsir') {
+      lead = (isLajna ? 'سُئلت ' + esc(q.scholar) : 'سُئل ' + esc(q.scholar)) + ':';
+      body = '<span class="qq">«' + esc(q.question) + '»</span> <span class="lead">' + (isLajna ? 'فأجابت:' : 'فأجاب:') + '</span> <span class="qq">«' + esc(q.text) + '»</span>';
+    } else {
+      lead = isLajna ? 'وجاء في فتاوى ' + esc(q.scholar) + ':' : (q.user ? 'وجاء في كتاب «' + esc(q.bookName) + '» لـ' + esc(q.scholar) + ':' : 'قال ' + esc(q.scholar) + ':');
+      body = '<span class="qq">«' + esc(q.text) + '»</span>';
+    }
+    return '<div class="blk quote" data-ref="' + esc(ref) + '"><span class="lead">' + lead + '</span> ' + body +
       '<div class="src">' + src + (q.partial ? ' (مقتطف)' : '') + '</div></div>';
   };
   function p(t) { return '<p>' + esc(t) + '</p>'; }
@@ -82,11 +91,11 @@
         pt.body.forEach(function (b, k) { h.push(p((k === 0 && i > 0 ? 'أيها المؤمنون: ' : '') + b)); });
         pt.ayat.forEach(function (a, k) { h.push(G.ayahHTML(a, k === 0 ? 'قال الله تعالى:' : 'وقال سبحانه:')); });
         pt.hadith.slice(0, maxHadith).forEach(function (hd, k) { h.push(G.hadithHTML(hd, k === 0 && !/^عن|^و?عن/.test(hd.text) ? 'وفي الحديث:' : '')); });
-        if (opts.quotes !== false) pt.quotes.forEach(function (q) { h.push(G.quoteHTML(q)); });
-        (extras[i] || []).forEach(function (x) { h.push(x.h ? G.hadithHTML(x.h, 'ومن الأحاديث الواردة في هذا الباب:') : G.quoteHTML(x)); });
+        if (opts.quotes !== false) pt.quotes.forEach(function (q) { if (q.kind !== 'tafsir' || opts.tafsir) h.push(G.quoteHTML(q)); });
+        (extras[i] || []).forEach(function (x) { h.push(G.quoteHTML(x)); });
       });
-      if (opts.quotes !== false) (t.quotes || []).slice(0, opts.minutes >= 20 ? 3 : 1).forEach(function (q) { h.push(G.quoteHTML(q)); });
-      if (extras.end && extras.end.length) { h.push(p('ومن كلام أهل العلم في هذا الباب:')); extras.end.forEach(function (q) { h.push(G.quoteHTML(q)); }); }
+      if (opts.quotes !== false) (t.quotes || []).filter(function (q) { return q.kind !== 'tafsir' || opts.tafsir; }).slice(0, opts.minutes >= 20 ? 3 : 1).forEach(function (q) { h.push(G.quoteHTML(q)); });
+      if (extras.end && extras.end.length) { h.push(p('ومما قرره أهل العلم في هذا الباب:')); extras.end.forEach(function (q) { h.push(G.quoteHTML(q)); }); }
       if (t.targhib) h.push(p(t.targhib));
       h.push('<p>أقول قولي هذا، وأستغفر الله العظيم لي ولكم ولسائر المسلمين من كل ذنب، فاستغفروه إنه هو الغفور الرحيم.</p>');
 
@@ -115,45 +124,108 @@
     }
 
     var tafs = [];
-    if (opts.tafsir !== false) {
+    if (opts.tafsir) {
       pts.forEach(function (pt, i) { pt.ayat.forEach(function (a) { tafs.push({ i: i, s: a.s, a: a.a1 }); }); });
     }
-    return Promise.all(tafs.map(function (x) { return tafsirExcerpt('saadi', x.s, x.a, opts.minutes >= 20 ? 850 : 560).then(function (q) { x.q = q; return x; }); })).then(function () {
+    return Promise.all(tafs.map(function (x) { return tafsirExcerpt('saadi', x.s, x.a, 600).then(function (q) { x.q = q; return x; }); })).then(function () {
+      return opts.enrich === false || t.auto ? { per: {}, end: [] } : G.enrich(t, pts, opts, opts.onProgress);
+    }).then(function (E) {
       var extras = {};
       var html = assemble(pts, extras);
-      var seenT = {};
-      // ١) مقتطفات التفسير حتى تقارب المدة المطلوبة (مقتطف واحد لكل نقطة أولاً)
-      [0, 1, 2].forEach(function (round) {
-        var perPoint = {};
-        tafs.forEach(function (x) {
-          if (!x.q || seenT[x.q.text] || words(html) >= target * 0.95) return;
-          if ((perPoint[x.i] || 0) > round) return;
-          perPoint[x.i] = (perPoint[x.i] || 0) + 1; seenT[x.q.text] = 1;
-          (extras[x.i] = extras[x.i] || []).push(x.q);
-          html = assemble(pts, extras);
-        });
+      // ١) قول عالم لكل عنصر من عناصر الخطبة
+      Object.keys(E.per).forEach(function (i) {
+        if (words(html) >= target * 0.98) return;
+        (extras[i] = extras[i] || []).push(E.per[i]);
+        html = assemble(pts, extras);
       });
-      var fill = Promise.resolve();
-      // ٢) فتاوى للشيخ ابن باز يطابق عنوانها الكلمة الرئيسة للموضوع (نقل حرفي مع الرابط)
-      if (words(html) < target * 0.9 && !t.auto && opts.quotes !== false && t.kw && t.kw.length) {
-        fill = D.loadFatwas().then(function () {
-          var have = {};
-          (t.quotes || []).concat.apply([], pts.map(function (pt) { return pt.quotes; })).forEach(function (q) { if (q.id) have[q.id] = 1; });
-          (t.quotes || []).forEach(function (q) { if (q.id) have[q.id] = 1; });
-          var cand = D.searchFatwas(t.kw[0], { limit: 12, deep: false }).filter(function (r) { return !have[r.f.id] && r.f.a.length > 300; });
-          extras.end = [];
-          for (var i = 0; i < cand.length && extras.end.length < 3 && words(html) < target * 0.92; i++) {
-            var a = D.stripFatwaIntro(cand[i].f.a);
-            extras.end.push({ kind: 'fatwa', scholar: 'الشيخ عبد العزيز بن باز رحمه الله', id: cand[i].f.id, title: cand[i].f.title, series: cand[i].f.series, link: cand[i].f.link, text: D.excerpt(a, 900), partial: a.length > 900 });
-            html = assemble(pts, extras);
-          }
-        });
+      // ٢) أقوال إضافية في آخر الخطبة الأولى
+      extras.end = [];
+      E.end.forEach(function (q) {
+        if (words(html) >= target * 0.95) return;
+        extras.end.push(q); html = assemble(pts, extras);
+      });
+      // ٣) التفسير عند طلب الإمام فقط
+      tafs.forEach(function (x) {
+        if (!x.q || words(html) >= target * 1.05) return;
+        (extras[x.i] = extras[x.i] || []).push(x.q); html = assemble(pts, extras);
+      });
+      while (words(html) > target * 1.2 && pts.length > 2) { pts = pts.slice(0, -1); html = assemble(pts, extras); }
+      var w = words(html);
+      var used = [];
+      [].concat.apply([], Object.keys(extras).map(function (k) { return extras[k]; })).forEach(function (q) { if (q && q.scholar && used.indexOf(q.scholar) < 0) used.push(q.scholar); });
+      return { html: html, words: w, minutes: Math.round(w / WPM), title: opts.title || t.title, topicId: t.id, mode: 'local', short: w < target * 0.8, scholars: used };
+    });
+  };
+
+  // ---------------- إثراء الخطبة بأقوال العلماء الموثقة
+  // لكل عنصر: يُبحث عن فتوى/فصل يطابق عنوانُه كلمات العنصر، مع التنويع بين العلماء.
+  G.enrich = function (t, pts, opts, onProgress) {
+    var ids = D.FATWA_BOOKS.concat(D.SCHOLAR_BOOKS);
+    if (opts.userBooks !== false) ids = ids.concat(D.userBookIds());
+    return D.loadBooks(ids, onProgress).then(function () { return D.loadFatwas(); }).then(function () {
+      var usedUnits = {}, usedBy = {};
+      (t.quotes || []).concat.apply([], pts.map(function (pt) { return pt.quotes; })).forEach(function (q) { if (q.id) usedUnits['F' + q.id] = 1; });
+      // عبارات الموضوع الرئيسة: يجب أن يتضمن سؤال الفتوى أو عنوانها إحداها
+      var anchors = (t.kw || []).slice(0, 5).filter(function (k) { var n = window.ArNorm.norm(k); return n.indexOf(' ') > 0 || n.replace(/^ال/, '').length >= 4; });
+      if (!anchors.length) anchors = [t.title];
+      function relevant(title, question) {
+        var n = window.ArNorm.norm(title + ' ' + (question || ''));
+        return anchors.some(function (k) { return D.hasPhrase(n, k); });
       }
-      return fill.then(function () {
-        while (words(html) > target * 1.15 && pts.length > 2) { pts = pts.slice(0, -1); html = assemble(pts, extras); }
-        var w = words(html);
-        return { html: html, words: w, minutes: Math.round(w / WPM), title: opts.title || t.title, topicId: t.id, mode: 'local', short: w < target * 0.8 };
+      function candidates(q) {
+        var c = D.searchBooks(q, ids, { limit: 120, text: true }).map(function (x) {
+          var m = D.libBook(x.id), u = D.bookUnit(x.id, x.i);
+          return { key: x.id + ':' + x.i, sc: x.sc + (m.user ? 6 : 0), scholar: m.scholar, ok: m.user || relevant(u.title, u.text.slice(0, 400)), make: function () { return D.bookQuote(u, 650); } };
+        });
+        D.searchFatwas(q, { limit: 12, deep: false }).forEach(function (r) {
+          c.push({ key: 'F' + r.f.id, sc: r.sc / 3, scholar: 'الشيخ عبد العزيز بن باز رحمه الله', ok: relevant(r.f.title, r.f.q), make: function () {
+            var a = D.stripFatwaIntro(r.f.a), qq = (r.f.q || '').replace(/\s*\(\d+\)\s*من\s[^؟?]*$/, '').replace(/^\s*(سماحة الشيخ|السؤال)[^:]{0,40}:\s*/, '').trim();
+            return { kind: 'fatwa', scholar: 'الشيخ عبد العزيز بن باز رحمه الله', id: r.f.id, title: r.f.title, series: r.f.series, link: r.f.link, question: qq.length > 260 ? qq.slice(0, 250) + ' …' : qq, text: D.excerpt(a, 650), partial: a.length > 650 };
+          } });
+        });
+        return c.filter(function (x) { return x.ok && !usedUnits[x.key]; });
+      }
+      var NORM = window.ArNorm.norm;
+      // التحقق من مناسبة النص المقتبس نفسه (السؤال وبداية الجواب)
+      function quoteOk(q, need) {
+        if (q.user) return true;
+        // الرأس: السؤال إن وُجد، وإلا عنوان الوحدة (عنوان المقال أو الفصل)
+        var head = NORM(q.question || q.title || '');
+        if (!anchors.some(function (k) { return D.hasPhrase(head, k); })) return false;
+        if (need && need.length && !need.some(function (w) { return D.hasPhrase(head, w); })) return false;
+        return true;
+      }
+      function pick(c, need) {
+        // الأقل استعمالاً من العلماء أولاً ثم الأعلى مطابقة
+        c.sort(function (a, b) { return ((usedBy[a.scholar] || 0) - (usedBy[b.scholar] || 0)) || (b.sc - a.sc); });
+        for (var i = 0; i < c.length; i++) {
+          var q = c[i].make();
+          if (!q.text || q.text.length < 120 || !quoteOk(q, need)) continue;
+          usedUnits[c[i].key] = 1; usedBy[c[i].scholar] = (usedBy[c[i].scholar] || 0) + 1;
+          return q;
+        }
+        return null;
+      }
+      var per = {};
+      var anchorWords = {};
+      anchors.forEach(function (k) { NORM(k).split(' ').forEach(function (w) { anchorWords[w.replace(/^ال/, '')] = 1; }); });
+      pts.forEach(function (pt, i) {
+        // كلمات العنصر المميزة (غير كلمات الموضوع العامة)
+        var need = D.terms(pt.h).filter(function (w) { return w.length > 2 && !anchorWords[w]; });
+        var c = candidates(pt.h);
+        if (!c.length && t.kw && t.kw[0] && need.length) c = candidates(t.kw[0] + ' ' + need.sort(function (a, b) { return b.length - a.length; })[0]);
+        var q = pick(c, need);
+        if (q) per[i] = q;
       });
+      var end = [];
+      var specific = (t.kw || []).filter(function (k) { return NORM(k).split(' ').length >= 2; });
+      (specific.length ? specific : [t.kw && t.kw[0], t.title]).filter(Boolean).forEach(function (qq) {
+        for (var k = 0; k < 3 && end.length < 5; k++) {
+          var c = candidates(qq).filter(function (x) { return !usedBy[x.scholar] || usedBy[x.scholar] < 3; });
+          var q = pick(c); if (!q) break; end.push(q);
+        }
+      });
+      return { per: per, end: end };
     });
   };
 

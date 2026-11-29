@@ -169,3 +169,7 @@ mark{background:#fff0b8;color:inherit;padding:0 1px;border-radius:2px}
 
 .doc p.q{font-weight:700;color:var(--green)}
 .doc p.a{border-right:3px solid var(--gold3);padding-right:.5em}
+
+.primary-btn{background:var(--green);color:#fff}
+.primary-btn:hover{background:var(--green2)}
+.tbl.ub{margin-top:10px}

@@ -123,7 +123,7 @@
       '<div class="row"><label>مدة الإلقاء<select name="m"><option value="20">نحو ٢٠ دقيقة</option><option value="15">نحو ١٥ دقيقة</option><option value="10">نحو ١٠ دقائق</option></select></label>' +
       '<label>الموضوع المعدّ<select name="topic"><option value="">تلقائي بحسب العنوان</option>' + Object.keys(D.CATS).map(function (k) { return '<optgroup label="' + esc(D.CATS[k]) + '">' + D.topics().filter(function (t) { return t.cat === k; }).map(function (t) { return '<option value="' + t.id + '">' + esc(t.title) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></label>' +
       '<label>الوضع<select name="mode"><option value="local">محلي (دون إنترنت)</option><option value="ai"' + (aiOk ? '' : ' disabled') + '>ذكي (محرك ذكاء اصطناعي)' + (aiOk ? '' : ' – اضبطه في الإعدادات') + '</option></select></label></div>' +
-      '<div class="row checks"><label><input type="checkbox" name="quotes" checked> أقوال العلماء الموثقة</label><label><input type="checkbox" name="tafsir" checked> مقتطفات من تفسير السعدي لإكمال المدة</label></div>' +
+      '<div class="row checks"><label><input type="checkbox" name="quotes" checked> أقوال العلماء الموثقة (اللجنة الدائمة، ابن باز، ابن عثيمين، الفوزان، ابن القيم)</label><label><input type="checkbox" name="ubooks" checked> الاستفادة من كتبي المستوردة</label><label><input type="checkbox" name="tafsir"> إدراج تفسير الآيات (عند الحاجة فقط)</label></div>' +
       '<div class="pts"></div>' +
       '<button class="primary">إعداد الخطبة</button></form><div class="out"></div>';
     var f = $('form', c);
@@ -150,13 +150,15 @@
       var start = t ? Promise.resolve(t) : (progress('جمع النصوص من المكتبة…'), G.searchTopic(title, function (i, n) { progress('تحميل كتب الحديث (' + ar(i) + '/' + ar(n) + ')…'); }));
       start.then(function (topic) {
         if (!topic.points.length) { done(); out.innerHTML = '<div class="card warn">لم يُعثر في المكتبة على نصوص كافية لهذا العنوان. جرّب عنواناً أقرب أو اختر موضوعاً معداً.</div>'; return; }
-        if (f.mode.value === 'ai') return khutbaAI(title, minutes, topic, out);
+        if (f.mode.value === 'ai') return khutbaAI(title, minutes, topic, out, { userBooks: f.ubooks.checked, enrich: f.quotes.checked });
         progress('إعداد الخطبة…');
-        return G.khutba({ title: title, minutes: minutes, topic: topic, points: topic.auto ? null : pts, quotes: f.quotes.checked, tafsir: f.tafsir.checked }).then(function (r) {
+        return G.khutba({ title: title, minutes: minutes, topic: topic, points: topic.auto ? null : pts, quotes: f.quotes.checked, enrich: f.quotes.checked, userBooks: f.ubooks.checked, tafsir: f.tafsir.checked,
+          onProgress: function (i, n, id) { progress('تحميل كتب أهل العلم: ' + D.libBook(id).short + ' (' + ar(i) + '/' + ar(n) + ')…'); } }).then(function (r) {
           done();
           var notice = 'الوضع المحلي: الخطبة مركّبة من نصوص موثقة مخزنة. الطول التقديري: ' + ar(r.words) + ' كلمة (نحو ' + ar(Math.max(1, r.minutes)) + ' دقيقة بإلقاء متأنٍّ).';
           if (topic.auto) notice += '<br><b>تنبيه:</b> لا يوجد موضوع معدّ بهذا العنوان، فجُمعت الآيات والأحاديث والفتاوى آلياً بالبحث؛ النصوص صحيحة المصدر لكن راجع مناسبتها للموضوع قبل الإلقاء.';
-          if (r.short) notice += '<br>الخطبة أقصر من المدة المطلوبة؛ يمكنك تفعيل مقتطفات التفسير أو إضافة كلامك بزر «تعديل».';
+          if (r.scholars && r.scholars.length) notice += '<br>أقوال العلماء المدرجة: ' + r.scholars.map(esc).join('، ') + ' – كلها منقولة بنصها مع الجزء والصفحة أو الرابط؛ اختيرت آلياً بمطابقة عناوين الفتاوى لعناصر الخطبة، فراجع مناسبتها.';
+          if (r.short) notice += '<br>الخطبة أقصر من المدة المطلوبة؛ يمكنك إضافة كلامك بزر «تعديل»، أو إدراج تفسير الآيات.';
           out.innerHTML = '';
           out.appendChild(docView({ kind: 'khutba', title: title, html: r.html, notice: notice, meta: { topic: topic.id, minutes: minutes } }));
           out.scrollIntoView({ behavior: 'smooth' });
@@ -165,10 +167,16 @@
     });
     if (params.t || params.topic) { if (!params.t && params.topic) f.t.value = D.topic(params.topic).title; refreshPoints(); }
   }
-  function khutbaAI(title, minutes, topic, out) {
-    var M = AI.materials(topic), pr = AI.khutbaPrompt(title, minutes, M);
-    progress('يكتب المحرك الذكي الخطبة… قد يستغرق ذلك دقيقة أو أكثر');
-    return AI.call(pr.sys, pr.user, 16000).then(function (txt) {
+  function khutbaAI(title, minutes, topic, out, o) {
+    var M = AI.materials(topic), pr;
+    progress('جمع أقوال العلماء…');
+    return (o.enrich && !topic.auto ? G.enrich(topic, topic.points, o) : Promise.resolve({ per: {}, end: [] })).then(function (E) {
+      Object.keys(E.per).forEach(function (k) { M.S.push(E.per[k]); }); E.end.forEach(function (q) { M.S.push(q); });
+      M.S = M.S.filter(function (q) { return q.kind !== 'tafsir'; });
+      pr = AI.khutbaPrompt(title, minutes, M);
+      progress('يكتب المحرك الذكي الخطبة… قد يستغرق ذلك دقيقة أو أكثر');
+      return AI.call(pr.sys, pr.user, 16000);
+    }).then(function (txt) {
       done();
       var r = AI.render(txt, M);
       var html = '<h2 class="kh-title">' + esc(title) + '</h2>' + r.html;
@@ -243,7 +251,7 @@
     c.innerHTML = '<form class="card sform"><div class="row"><input name="q" placeholder="ابحث بالكلمات المفتاحية، مثال: تأخير الصلاة" value="' + esc(params.q || '') + '"><button class="primary">بحث</button></div>' +
       '<div class="row"><label>المصدر / العالم<select name="who"><option value="all">جميع كتب الفتاوى</option><option value="binbaz">الشيخ ابن باز – فتاوى موقعه الرسمي (مصنفة)</option>' +
       D.libBooks('fatwa').map(function (b) { return '<option value="' + b.id + '">' + esc(b.name) + ' (' + ar(b.units) + ')</option>'; }).join('') +
-      '<option value="majmu">شيخ الإسلام ابن تيمية – مجموع الفتاوى</option></select></label>' +
+      '<option value="majmu">شيخ الإسلام ابن تيمية – مجموع الفتاوى</option>' + (D.userBooks().length ? '<optgroup label="كتبي المستوردة"><option value="user">جميع الكتب المستوردة</option>' + D.userBooks().map(function (b) { return '<option value="' + b.id + '">' + esc(b.name) + '</option>'; }).join('') + '</optgroup>' : '') + '</select></label>' +
       '<label>السلسلة<select name="series"><option value="">الكل</option>' + series.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select></label>' +
       '<label>الباب / الموضوع<select name="cat"><option value="">الكل</option>' + M.fatwaCats.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[0]) + ' (' + ar(x[1]) + ')</option>'; }).join('') + '</select></label>' +
       '<label class="chk"><input type="checkbox" name="deep" checked> البحث في نص الجواب أيضاً</label></div></form>' +
@@ -257,9 +265,9 @@
     function run() {
       var q = f.q.value.trim();
       var who = f.who.value;
-      if (who === 'all' || D.libBook(who)) {
+      if (who === 'all' || who === 'user' || D.libBook(who)) {
         if (!q) return;
-        var ids = who === 'all' ? D.FATWA_BOOKS : [who];
+        var ids = who === 'all' ? D.FATWA_BOOKS.concat(D.userBookIds()) : who === 'user' ? D.userBookIds() : [who];
         progress('تحميل كتب الفتاوى…');
         var p0 = D.loadBooks(ids, function (i, n, id) { progress('تحميل ' + D.libBook(id).short + ' (' + ar(i) + '/' + ar(n) + ')…'); });
         if (who === 'all') p0 = p0.then(function () { return D.loadFatwas(); });
@@ -475,10 +483,15 @@
   function vLibrary(params, rest) {
     if (rest[0] === 'majmu') return majmuView(rest[1], +(rest[2] || 1));
     if (rest[0] === 'book' && D.libBook(rest[1])) return bookView(rest[1], rest[2] === undefined ? -1 : +rest[2]);
+    if (rest[0] === 'import') return importView();
     if (rest[0] === 'binbaz-books') return listView('كتب الشيخ ابن باز', 'فهرس كتبه على موقعه الرسمي مع روابط ملفات PDF (تتطلب الإنترنت للفتح).', D.manifest().binbazBooks.map(function (b) { return '<li><a href="' + esc(b.link) + '" target="_blank" rel="noopener">' + esc(b.title) + '</a>' + (b.pdf.length ? ' <span class="muted">– ' + b.pdf.slice(0, 40).map(function (p, i) { return '<a href="' + esc(encodeURI(p)) + '" target="_blank" rel="noopener">PDF ' + ar(i + 1) + '</a>'; }).join(' ') + '</span>' : '') + '</li>'; }));
     if (rest[0] === 'uthaymeen-books') return listView('مؤلفات الشيخ ابن عثيمين', 'فهرس الصفحات على موقعه الرسمي binothaimeen.net (تتطلب الإنترنت للفتح).', D.manifest().uthaymeenBooks.map(function (b) { return '<li><a href="' + esc(b.link) + '" target="_blank" rel="noopener">' + esc(b.title) + '</a></li>'; }));
     var c = page('المكتبة والعلماء', 'ما هو متاح نصياً في هذه النسخة وما ليس متاحاً، مع المصادر والتراخيص.');
-    c.innerHTML = '<section class="card"><h3>كتب الفتاوى والكتب العلمية</h3><table class="tbl"><tr><th>الكتاب</th><th>المؤلف</th><th>المحتوى</th></tr>' +
+    var ub = D.userBooks();
+    c.innerHTML = '<section class="card"><h3>كتبي المستوردة</h3><p class="muted">أضف كتبك (PDF، Word، EPUB، نص، HTML، ملفات الشاملة) لتصبح مراجع يُبحث فيها ويُقتبس منها في الخطب والإجابات مع ذكر الكتاب والصفحة.</p>' +
+      '<a class="btn primary-btn" href="#/library/import">＋ استيراد كتاب</a>' +
+      (ub.length ? '<table class="tbl ub"><tr><th>الكتاب</th><th>المؤلف</th><th>المحتوى</th><th></th></tr>' + ub.map(function (b) { return '<tr><td><a href="#/library/book/' + b.id + '">' + esc(b.name) + '</a></td><td>' + esc(b.scholar) + '</td><td>' + ar(b.units) + ' وحدة – ' + esc(b.format) + (b.hasPages ? ' – بأرقام الصفحات' : '') + '</td><td><button class="delbook" data-id="' + b.id + '">حذف</button></td></tr>'; }).join('') + '</table>' : '<p class="muted">لا توجد كتب مستوردة بعد.</p>') + '</section>' +
+      '<section class="card"><h3>كتب الفتاوى والكتب العلمية</h3><table class="tbl"><tr><th>الكتاب</th><th>المؤلف</th><th>المحتوى</th></tr>' +
       D.libBooks().map(function (b) { return '<tr><td><a href="#/library/book/' + b.id + '">' + esc(b.name) + '</a></td><td>' + esc(b.scholar) + '</td><td>' + ar(b.units) + (b.kind === 'fatwa' ? ' فتوى/وحدة' : ' فصلاً') + (b.vols > 1 ? ' في ' + ar(b.vols) + ' جزءاً' : '') + '<div class="muted">' + esc(b.edition) + '</div></td></tr>'; }).join('') +
       '<tr><td><a href="#/library/majmu">مجموع الفتاوى</a></td><td>شيخ الإسلام ابن تيمية</td><td>37 مجلداً</td></tr></table></section>' + '<section class="card"><h3>المراجع</h3><table class="tbl"><tr><th>المرجع</th><th>الوصف</th><th>الحالة</th></tr>' + L.refs.map(function (r) {
       var a = L.AVAIL[r.avail];
@@ -499,6 +512,7 @@
       '<li>فتاوى اللجنة الدائمة، ومجموع فتاوى ابن باز وابن عثيمين والفوزان، وكتب ابن عبد الوهاب وابن القيم وعمدة الأحكام: نصوص المكتبة الشاملة عبر مشروع OpenITI (github.com/OpenITI) – للاستعمال غير التجاري.</li>' +
       '<li>الخطوط: Amiri وNoto Naskh Arabic وTajawal – ترخيص SIL OFL.</li>' +
       '<li>تاريخ بناء المكتبة: ' + esc(D.manifest().built) + '</li></ul></section>';
+    $$('.delbook', c).forEach(function (b) { b.onclick = function () { var m = D.libBook(b.dataset.id); if (confirm('حذف «' + m.name + '» من الكتب المستوردة؟')) IMAM.imp.remove(m.id).then(function () { IMAM.toast('حُذف الكتاب'); vLibrary({}, []); }); }; });
   }
   function bookView(id, idx) {
     var m = D.libBook(id);
@@ -527,6 +541,39 @@
         resEl.onclick = function (ev) { var it = ev.target.closest('[data-bk]'); if (it) location.hash = '#/library/book/' + it.dataset.bk; };
       };
     }, fail);
+  }
+  function importView() {
+    var c = page('استيراد كتاب', 'يُحفظ الكتاب على هذا الجهاز فقط، ويصبح مرجعاً في البحث والخطب والمساعد. <a href="#/library">← المكتبة</a>');
+    c.innerHTML = '<form class="card impf">' +
+      '<label>الملف<input type="file" name="file" accept=".txt,.md,.html,.htm,.xhtml,.docx,.epub,.pdf,.json" required></label>' +
+      '<p class="muted">الصيغ: PDF (النصية لا المصورة)، Word (docx)، EPUB، TXT/Markdown، HTML، ملفات المكتبة الشاملة بصيغة OpenITI، وJSON. تُكتشف العناوين (باب، فصل، المبحث، #…) وعلامات الصفحات مثل [ص 12] تلقائياً.</p>' +
+      '<div class="row"><label>نوع الكتاب<select name="kind"><option value="book">كتاب علمي</option><option value="fatwa">كتاب فتاوى (أسئلة وأجوبة)</option></select></label>' +
+      '<label>علامة الصفحة في النص مثل [ص 12] تأتي<select name="pagepos"><option value="end">في نهاية الصفحة (طريقة المكتبة الشاملة)</option><option value="start">في بداية الصفحة</option></select></label></div>' +
+      '<button class="primary">قراءة الملف</button></form><div class="prev"></div>';
+    var f = $('.impf', c), prev = $('.prev', c), parsed = null;
+    f.onsubmit = function (e) {
+      e.preventDefault(); var file = f.file.files[0]; if (!file) return;
+      progress('قراءة الملف…');
+      IMAM.imp.readFile(file, { qa: f.kind.value === 'fatwa', pageAtStart: f.pagepos.value === 'start' }, function (i, n) { progress('استخراج النص: صفحة ' + ar(i) + ' من ' + ar(n) + '…'); }).then(function (r) {
+        done(); parsed = r;
+        if (!r.units.length) { prev.innerHTML = '<div class="card warn">لم يُستخرج نص من الملف. إن كان PDF مصوراً (صور صفحات) فلا يمكن قراءته دون تعرف ضوئي على الحروف.</div>'; return; }
+        var chars = r.units.reduce(function (a, u) { return a + u.t.length; }, 0);
+        prev.innerHTML = '<form class="card savef"><h3>معاينة: ' + ar(r.units.length) + ' وحدة، ' + ar(chars.toLocaleString('en')) + ' حرفاً – ' + esc(r.format) + (r.hasPages ? ' – أرقام الصفحات مكتشفة' : ' – دون أرقام صفحات (يُحال بالمقطع)') + '</h3>' +
+          (r.empty ? '<div class="warn card">' + ar(r.empty) + ' صفحة بلا نص (قد تكون مصورة).</div>' : '') +
+          (r.format === 'PDF' ? '<div class="note card">' + (r.reversedFixed ? 'كان النص العربي في هذا الملف مخزناً بترتيب معكوس فصُحِّح تلقائياً. ' : '') + 'نصوص PDF العربية قد يختل فيها ترتيب الكلمات بحسب طريقة إنتاج الملف؛ تحقق من المعاينة أدناه قبل الحفظ.</div>' : '') +
+          '<div class="row"><label>عنوان الكتاب<input name="name" required value="' + esc(r.title || '') + '"></label><label>المؤلف / العالم<input name="author" required value="' + esc(r.author || '') + '" placeholder="مثال: الشيخ صالح الفوزان"></label></div>' +
+          '<label>بيانات الطبعة (اختياري)<input name="edition" placeholder="الناشر، رقم الطبعة، سنة النشر"></label>' +
+          '<div class="pv">' + r.units.slice(0, 6).map(function (u) { return '<div class="item"><h4>' + esc(u.title) + (u.p ? ' <span class="muted">ص' + ar(u.p) + '</span>' : '') + '</h4><p>' + esc(u.t.slice(0, 300)) + (u.t.length > 300 ? ' …' : '') + '</p></div>'; }).join('') + '</div>' +
+          '<button class="primary">حفظ الكتاب في المكتبة</button></form>';
+        $('.savef', prev).onsubmit = function (ev) {
+          ev.preventDefault(); var g = ev.target;
+          progress('حفظ الكتاب…');
+          IMAM.imp.save({ name: g.name.value.trim(), author: g.author.value.trim(), edition: g.edition.value.trim(), kind: f.kind.value, format: parsed.format, hasPages: parsed.hasPages }, parsed.units).then(function (m) {
+            done(); IMAM.toast('حُفظ الكتاب «' + m.name + '»'); location.hash = '#/library/book/' + m.id;
+          }, fail);
+        };
+      }, function (err) { done(); prev.innerHTML = '<div class="card warn">تعذرت قراءة الملف: ' + esc(err.message || String(err)) + '</div>'; });
+    };
   }
   function listView(title, sub, items) { var c = page(title, sub + ' <a href="#/library">← المكتبة</a>'); c.innerHTML = '<div class="card"><ul class="links">' + items.join('') + '</ul></div>'; }
   function majmuView(vol, pg) {
@@ -583,7 +630,7 @@
     var topics = D.matchTopics(q).filter(function (x) { return x.sc >= 10; }).slice(0, 2).map(function (x) { return x.t; });
     return D.loadAllHadith(['bukhari', 'muslim', 'riyad', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah'], function (i, n) { progress('تحميل المصادر (' + ar(i) + '/' + ar(n) + ')…'); })
       .then(function () { return D.loadFatwas(); })
-      .then(function () { return D.loadBooks(D.FATWA_BOOKS, function (i, n, id) { progress('تحميل كتب الفتاوى: ' + D.libBook(id).short + ' (' + ar(i) + '/' + ar(n) + ')…'); }); })
+      .then(function () { return D.loadBooks(D.FATWA_BOOKS.concat(D.userBookIds()), function (i, n, id) { progress('تحميل كتب الفتاوى: ' + D.libBook(id).short + ' (' + ar(i) + '/' + ar(n) + ')…'); }); })
       .then(function () {
         var ayat = D.searchQuran(q, 5).map(function (r) { return G.ayahFromDB(r.s, r.a); });
         var hs = D.searchHadith(q, { limit: 40, grades: new Set(['s', 'h']) }).map(function (r) { return D.hadithItem(r.c, r.idx); }).filter(function (h) { return h.text.length < 1600; }).slice(0, 5)
@@ -591,7 +638,7 @@
         var fs = D.searchFatwas(q, { limit: 4 }).map(function (r) { var a = D.stripFatwaIntro(r.f.a); return { kind: 'fatwa', scholar: 'الشيخ عبد العزيز بن باز رحمه الله', id: r.f.id, title: r.f.title, series: r.f.series, link: r.f.link, text: D.excerpt(a, 700), partial: a.length > 700, full: a }; });
         // أقرب جواب من كل جهة إفتاء (لإظهار أقوال العلماء ومواضع الاتفاق والاختلاف)
         var bq = [], seenB = {};
-        D.searchBooks(q, D.FATWA_BOOKS, { limit: 60 }).forEach(function (x) {
+        D.searchBooks(q, D.FATWA_BOOKS.concat(D.userBookIds()), { limit: 80 }).forEach(function (x) {
           var grp = x.id.indexOf('uthaymeen') === 0 ? 'uthaymeen' : x.id;
           if (seenB[grp] >= (grp === 'lajna' ? 2 : 1)) return;
           seenB[grp] = (seenB[grp] || 0) + 1;
@@ -711,10 +758,10 @@
       '<label>النموذج<input name="model" value="' + esc(ai.model) + '"></label></div>' +
       '<div class="row"><label>مفتاح API<input name="key" type="password" value="' + esc(ai.key) + '" autocomplete="off"></label><label>عنوان الخدمة (اختياري)<input name="endpoint" placeholder="يُترك فارغاً للعنوان الافتراضي" value="' + esc(ai.endpoint) + '"></label></div>' +
       '<div class="row"><button class="primary">حفظ</button><button type="button" class="test">اختبار الاتصال</button><button type="button" class="clearkey">حذف المفتاح</button></div></form>' +
-      '<div class="card"><h3>النسخ الاحتياطي والاسترجاع</h3><p class="muted">يشمل المحفوظات والسجل والإعدادات (دون مفتاح API).</p><div class="row"><button class="backup">تنزيل نسخة احتياطية</button><label class="btn">استرجاع من ملف<input type="file" class="restore" accept=".json" hidden></label></div></div>' +
+      '<div class="card"><h3>النسخ الاحتياطي والاسترجاع</h3><p class="muted">يشمل المحفوظات والسجل والإعدادات والكتب المستوردة (دون مفتاح API).</p><div class="row"><button class="backup">تنزيل نسخة احتياطية</button><label class="btn">استرجاع من ملف<input type="file" class="restore" accept=".json" hidden></label></div></div>' +
       '<div class="card"><h3>تحديث المكتبة الشرعية</h3><p class="muted">عند الاتصال بالإنترنت يمكن تنزيل حزم بيانات محدثة أو إضافية (مثل فتاوى علماء آخرين) من عنوان التحديث، فتُخزن محلياً وتُقدَّم على البيانات المرفقة. يجب أن يحتوي العنوان على ملف manifest.json يسرد الحزم.</p>' +
       '<div class="row"><label>عنوان التحديث<input class="uurl" value="' + esc(s.settings.updateUrl) + '"></label><button class="upd">التحقق من التحديثات</button><button class="updclear">إزالة الحزم المحدثة</button></div><div class="updlog muted"></div></div>' +
-      '<div class="card"><h3>حول التطبيق</h3><p>«الإمام» – العلم الشرعي على منهج الكتاب والسنة. الإصدار 1.1.0. أداة مساعدة للإمام والخطيب وطالب العلم، لا تغني عن الرجوع إلى أهل العلم.</p><p><a href="#/library">مصادر البيانات وتراخيصها</a> – <a href="guide.html" target="_blank">دليل الاستعمال</a></p></div>';
+      '<div class="card"><h3>حول التطبيق</h3><p>«الإمام» – العلم الشرعي على منهج الكتاب والسنة. الإصدار 1.2.0. أداة مساعدة للإمام والخطيب وطالب العلم، لا تغني عن الرجوع إلى أهل العلم.</p><p><a href="#/library">مصادر البيانات وتراخيصها</a> – <a href="guide.html" target="_blank">دليل الاستعمال</a></p></div>';
     var f = $('.aiform', c);
     f.provider.value = ai.provider;
     f.provider.onchange = function () { if (f.provider.value === 'anthropic' && !/^claude/.test(f.model.value)) f.model.value = 'claude-opus-5-5'; };
@@ -727,7 +774,9 @@
     };
     $('.backup', c).onclick = function () {
       var copy = JSON.parse(JSON.stringify(IMAM.store.get())); copy.settings.ai.key = '';
-      IMAM.download('الإمام-نسخة-احتياطية-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ app: 'imam', version: 1, data: copy }, null, 1), 'application/json');
+      IMAM.imp.exportAll().then(function (books) {
+        IMAM.download('الإمام-نسخة-احتياطية-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ app: 'imam', version: 2, data: copy, userBooks: books }), 'application/json');
+      });
     };
     $('.restore', c).onchange = function () {
       var file = this.files[0]; if (!file) return;
@@ -736,7 +785,8 @@
         if (j.app !== 'imam' || !j.data) throw new Error('الملف ليس نسخة احتياطية للتطبيق');
         var key = IMAM.store.get().settings.ai.key;
         j.data.settings = j.data.settings || {}; j.data.settings.ai = Object.assign({}, j.data.settings.ai || {}, { key: key });
-        IMAM.store.replace(j.data); IMAM.toast('تم الاسترجاع'); vSettings();
+        IMAM.store.replace(j.data);
+        return (j.userBooks ? IMAM.imp.importAll(j.userBooks) : Promise.resolve()).then(function () { IMAM.toast('تم الاسترجاع'); vSettings(); });
       }).catch(function (e) { IMAM.toast('تعذر الاسترجاع: ' + e.message, 'err'); });
     };
     $('.upd', c).onclick = function () { s.settings.updateUrl = $('.uurl', c).value.trim(); IMAM.store.save(); checkUpdates(s.settings.updateUrl, $('.updlog', c)); };
@@ -776,7 +826,7 @@
     $('#nav').innerHTML = NAV.map(function (n) { return '<a href="#/' + n[0] + '" data-r="' + n[0] + '"><span class="ic">' + n[2] + '</span>' + esc(n[1]) + '</a>'; }).join('');
     $('#menu').onclick = function () { document.body.classList.toggle('menu-open'); };
     window.addEventListener('hashchange', route);
-    route();
+    D.refreshUserBooks().then(route, route);
   }
   if (!IMAM.data.manifest || !IMAM.data.quran || !IMAM.data.topics) {
     document.addEventListener('DOMContentLoaded', function () { document.getElementById('main').innerHTML = '<div class="card warn">تعذر تحميل ملفات المكتبة الأساسية. تأكد من سلامة مجلد data.</div>'; });
