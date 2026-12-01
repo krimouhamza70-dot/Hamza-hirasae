@@ -120,7 +120,7 @@
     c.innerHTML =
       '<form class="card kform">' +
       '<label>عنوان الخطبة<input name="t" required placeholder="مثال: التوبة والرجوع إلى الله" value="' + esc(params.t || '') + '"></label>' +
-      '<div class="row"><label>مدة الإلقاء<select name="m"><option value="20">نحو ٢٠ دقيقة</option><option value="15">نحو ١٥ دقيقة</option><option value="10">نحو ١٠ دقائق</option></select></label>' +
+      '<div class="row"><label>مدة الإلقاء<select name="m"><option value="30">نحو ٣٠ دقيقة</option><option value="20">نحو ٢٠ دقيقة</option><option value="15">نحو ١٥ دقيقة</option><option value="10">نحو ١٠ دقائق</option></select></label>' +
       '<label>الموضوع المعدّ<select name="topic"><option value="">تلقائي بحسب العنوان</option>' + Object.keys(D.CATS).map(function (k) { return '<optgroup label="' + esc(D.CATS[k]) + '">' + D.topics().filter(function (t) { return t.cat === k; }).map(function (t) { return '<option value="' + t.id + '">' + esc(t.title) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></label>' +
       '<label>الوضع<select name="mode"><option value="local">محلي (دون إنترنت)</option><option value="ai"' + (aiOk ? '' : ' disabled') + '>ذكي (محرك ذكاء اصطناعي)' + (aiOk ? '' : ' – اضبطه في الإعدادات') + '</option></select></label></div>' +
       '<div class="row checks"><label><input type="checkbox" name="quotes" checked> أقوال العلماء الموثقة (اللجنة الدائمة، ابن باز، ابن عثيمين، الفوزان، ابن القيم)</label><label><input type="checkbox" name="ubooks" checked> الاستفادة من كتبي المستوردة</label><label><input type="checkbox" name="tafsir"> إدراج تفسير الآيات (عند الحاجة فقط)</label></div>' +
@@ -170,8 +170,8 @@
   function khutbaAI(title, minutes, topic, out, o) {
     var M = AI.materials(topic), pr;
     progress('جمع أقوال العلماء…');
-    return (o.enrich && !topic.auto ? G.enrich(topic, topic.points, o) : Promise.resolve({ per: {}, end: [] })).then(function (E) {
-      Object.keys(E.per).forEach(function (k) { M.S.push(E.per[k]); }); E.end.forEach(function (q) { M.S.push(q); });
+    return (o.enrich && !topic.auto ? G.enrich(topic, topic.points, Object.assign({ perPoint: minutes >= 30 ? 2 : 1, endMax: minutes >= 30 ? 6 : 4 }, o)) : Promise.resolve({ per: {}, end: [] })).then(function (E) {
+      Object.keys(E.per).forEach(function (k) { E.per[k].forEach(function (q) { M.S.push(q); }); }); E.end.forEach(function (q) { M.S.push(q); });
       M.S = M.S.filter(function (q) { return q.kind !== 'tafsir'; });
       pr = AI.khutbaPrompt(title, minutes, M);
       progress('يكتب المحرك الذكي الخطبة… قد يستغرق ذلك دقيقة أو أكثر');
@@ -192,9 +192,12 @@
     if (rest[0] && D.topic(rest[0])) {
       var t = D.topic(rest[0]);
       var c0 = page('الدروس العلمية', '<a href="#/lessons">← جميع الدروس</a>');
-      var l = G.lesson(t);
-      c0.appendChild(docView({ kind: 'lesson', title: t.title, html: l.html, meta: { topic: t.id } }, { history: false }));
-      c0.appendChild(IMAM.h('<div class="card"><a class="btn" href="#/khutba?topic=' + t.id + '">إعداد خطبة جمعة من هذا الدرس</a></div>'));
+      progress('إعداد الدرس…');
+      G.lessonFull(t, { onProgress: function (i, n, id) { progress('تحميل كتب أهل العلم: ' + D.libBook(id).short + ' (' + ar(i) + '/' + ar(n) + ')…'); } }).then(function (l) {
+        done();
+        c0.appendChild(docView({ kind: 'lesson', title: t.title, html: l.html, meta: { topic: t.id } }, { history: false }));
+        c0.appendChild(IMAM.h('<div class="card"><a class="btn" href="#/khutba?topic=' + t.id + '">إعداد خطبة جمعة من هذا الدرس</a></div>'));
+      }, function (e) { done(); c0.appendChild(docView({ kind: 'lesson', title: t.title, html: G.lesson(t).html })); console.error(e); });
       return;
     }
     var c = page('الدروس العلمية', 'دروس منظمة بأدلتها، ومولد دروس من آيات القرآن أو من حديث.');

@@ -32,7 +32,7 @@ function ok(c, msg) { if (c) { pass++; console.log('  ✔', msg); } else { failN
   ok(k.text.includes('أقول قولي هذا'), 'ختام الخطبة الأولى بالاستغفار');
   ok(ArNormT(k.text).includes('ان الله وملايكته يصلون علي النبي') || ArNormT(k.text).includes('ان الله وملاكته يصلون علي النبي'), 'آية الصلاة على النبي في الثانية');
   const words = k.text.split(/\s+/).length;
-  ok(words > 1500 && words < 3200, 'طول مناسب لنحو ٢٠ دقيقة: ' + words + ' كلمة');
+  ok(words > 1800 && words < 4200, 'طول مناسب لنحو ٣٠ دقيقة: ' + words + ' كلمة');
   fs.writeFileSync(OUT + '/khutba-birr.txt', k.text);
   await p.screenshot({ path: OUT + '/khutba.png', fullPage: false });
 
@@ -76,6 +76,21 @@ function ok(c, msg) { if (c) { pass++; console.log('  ✔', msg); } else { failN
   ok(all.length === 2 * (await p.evaluate(() => IMAM.db.topics().length)), 'وُلِّدت ' + all.length + ' خطبة (كل موضوع بمدتين)');
   const shortOnes = all.filter(x => x[1] === 10).map(x => x[2]); const longOnes = all.filter(x => x[1] === 20).map(x => x[2]);
   ok(Math.max(...shortOnes) <= Math.max(...longOnes), 'الخطب القصيرة أقصر: متوسط ١٠د=' + Math.round(shortOnes.reduce((a, b) => a + b) / shortOnes.length) + ' / ٢٠د=' + Math.round(longOnes.reduce((a, b) => a + b) / longOnes.length) + ' كلمة');
+
+  console.log('3ب) مناسبة أقوال العلماء لموضوع الخطبة (خطبة الموت)');
+  const rel = await p.evaluate(async () => {
+    const t = IMAM.db.topic('akhira'), map = IMAM.ENRICH.akhira, N = ArNorm.norm;
+    const r = await IMAM.gen.khutba({ title: 'الموت والاستعداد له', minutes: 30, topic: t, quotes: true });
+    const d = document.createElement('div'); d.innerHTML = r.html;
+    const heads = [...d.querySelectorAll('.quote[data-ref^="B:"], .quote[data-ref^="F:"]')].map(x => { const qs = x.querySelectorAll('.qq'); return qs.length > 1 ? qs[0].innerText : x.querySelector('.src').innerText; });
+    const fromTopic = (t.quotes || []).length + t.points.reduce((a, p) => a + p.quotes.length, 0);
+    const bad = heads.slice(0).filter(h => map.ex.some(k => IMAM.db.hasPhrase(N(h), k)));
+    const onTopic = heads.filter(h => map.eq.some(k => IMAM.db.hasPhrase(N(h), k))).length;
+    return { n: heads.length, bad, onTopic, fromTopic };
+  });
+  ok(rel.n >= 5, 'خطبة الموت فيها ' + rel.n + ' نقلاً عن العلماء');
+  ok(rel.bad.length === 0, 'لا نقول عن الميراث والوصية وأحكام الجنائز' + (rel.bad.length ? ': ' + rel.bad.join(' | ') : ''));
+  ok(rel.onTopic >= rel.n - rel.fromTopic - 1, 'النقول المختارة آلياً كلها من صميم الموضوع (' + rel.onTopic + '/' + rel.n + ')');
 
   console.log('4) خطبة بعنوان غير معد مسبقاً (جمع آلي)');
   await go('khutba?t=' + encodeURIComponent('فضل الصبر على البلاء'));
@@ -125,9 +140,11 @@ function ok(c, msg) { if (c) { pass++; console.log('  ✔', msg); } else { failN
   ok(/زاد المعاد/.test(await p.$eval('main', e => e.innerText)), 'زاد المعاد متاح في المكتبة');
 
   console.log('6) الدروس');
-  await go('lessons/wudu');
+  await go('lessons/wudu'); await idle(); await p.waitForSelector('.doc');
   const ld = await p.$eval('.doc', e => e.innerText);
   ['المقدمة', 'أهداف الدرس', 'العناصر الرئيسية', 'الأدلة', 'الشرح المبسط', 'فوائد عملية', 'الخاتمة', 'أسئلة للمراجعة'].forEach(s => ok(ld.includes(s), 'الدرس يتضمن: ' + s));
+  ['خطة الدرس المقترحة', 'من أقوال العلماء في هذا العنصر', 'مسائل وأحكام من فتاوى العلماء'].forEach(s => ok(ld.includes(s), 'الدرس الثري يتضمن: ' + s));
+  ok(ld.split(/\s+/).length > 2000, 'الدرس ثري: ' + ld.split(/\s+/).length + ' كلمة');
   await go('lessons'); await p.click('button[data-t=t2]'); await p.selectOption('select[name=s]', '103'); await p.fill('input[name=a1]', '1'); await p.fill('input[name=a2]', '3'); await p.click('.tform button.primary'); await idle();
   const tl = await p.$eval('.out2 .doc', e => e.innerText);
   ok(/العصر/.test(tl) && /تيسير الكريم الرحمن/.test(tl), 'درس تفسير سورة العصر بتفسير السعدي');

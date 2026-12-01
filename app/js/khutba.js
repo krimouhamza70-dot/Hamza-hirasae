@@ -73,7 +73,7 @@
     var WPM = 110; var target = (opts.minutes || 20) * WPM;
     var pts = t.points.slice();
     if (opts.points) pts = pts.filter(function (_, i) { return opts.points.indexOf(i) >= 0; });
-    var maxHadith = opts.minutes <= 10 ? 1 : opts.minutes <= 15 ? 2 : 3;
+    var maxHadith = opts.minutes <= 10 ? 1 : opts.minutes <= 15 ? 2 : opts.minutes >= 30 ? 5 : 3;
 
     // تقدير أولي ثم ضبط الطول بحذف النقاط الأخيرة في الخطب القصيرة
     function assemble(points, extras) {
@@ -94,7 +94,7 @@
         if (opts.quotes !== false) pt.quotes.forEach(function (q) { if (q.kind !== 'tafsir' || opts.tafsir) h.push(G.quoteHTML(q)); });
         (extras[i] || []).forEach(function (x) { h.push(G.quoteHTML(x)); });
       });
-      if (opts.quotes !== false) (t.quotes || []).filter(function (q) { return q.kind !== 'tafsir' || opts.tafsir; }).slice(0, opts.minutes >= 20 ? 3 : 1).forEach(function (q) { h.push(G.quoteHTML(q)); });
+      if (opts.quotes !== false) (t.quotes || []).filter(function (q) { return q.kind !== 'tafsir' || opts.tafsir; }).slice(0, opts.minutes >= 20 ? 4 : 1).forEach(function (q) { h.push(G.quoteHTML(q)); });
       if (extras.end && extras.end.length) { h.push(p('ومما قرره أهل العلم في هذا الباب:')); extras.end.forEach(function (q) { h.push(G.quoteHTML(q)); }); }
       if (t.targhib) h.push(p(t.targhib));
       h.push('<p>أقول قولي هذا، وأستغفر الله العظيم لي ولكم ولسائر المسلمين من كل ذنب، فاستغفروه إنه هو الغفور الرحيم.</p>');
@@ -128,15 +128,19 @@
       pts.forEach(function (pt, i) { pt.ayat.forEach(function (a) { tafs.push({ i: i, s: a.s, a: a.a1 }); }); });
     }
     return Promise.all(tafs.map(function (x) { return tafsirExcerpt('saadi', x.s, x.a, 600).then(function (q) { x.q = q; return x; }); })).then(function () {
-      return opts.enrich === false || t.auto ? { per: {}, end: [] } : G.enrich(t, pts, opts, opts.onProgress);
+      if (opts.enrich === false || t.auto) return { per: {}, end: [] };
+      var o = Object.assign({}, opts, { perPoint: opts.minutes >= 30 ? 3 : opts.minutes >= 20 ? 2 : 1, endMax: opts.minutes >= 30 ? 7 : opts.minutes >= 20 ? 5 : 2 });
+      return G.enrich(t, pts, o, opts.onProgress);
     }).then(function (E) {
       var extras = {};
       var html = assemble(pts, extras);
       // ١) قول عالم لكل عنصر من عناصر الخطبة
-      Object.keys(E.per).forEach(function (i) {
-        if (words(html) >= target * 0.98) return;
-        (extras[i] = extras[i] || []).push(E.per[i]);
-        html = assemble(pts, extras);
+      [0, 1, 2].forEach(function (k) {
+        Object.keys(E.per).forEach(function (i) {
+          if (!E.per[i][k] || words(html) >= target * 0.98) return;
+          (extras[i] = extras[i] || []).push(E.per[i][k]);
+          html = assemble(pts, extras);
+        });
       });
       // ٢) أقوال إضافية في آخر الخطبة الأولى
       extras.end = [];
@@ -157,74 +161,97 @@
     });
   };
 
-  // ---------------- إثراء الخطبة بأقوال العلماء الموثقة
-  // لكل عنصر: يُبحث عن فتوى/فصل يطابق عنوانُه كلمات العنصر، مع التنويع بين العلماء.
+  // ---------------- إثراء الخطبة والدرس بأقوال العلماء الموثقة
+  // يُقبل النقل فقط إذا تضمن سؤالُ الفتوى أو عنوانُ الفصل إحدى عبارات الموضوع المحددة في enrich-map.js
+  // ولم يتضمن عبارة مستبعدة؛ ثم يُفضَّل ما يطابق كلمات العنصر، مع التنويع بين العلماء.
+  // opts: perPoint (عدد الأقوال لكل عنصر)، endMax (أقوال إضافية)، userBooks
   G.enrich = function (t, pts, opts, onProgress) {
-    var ids = D.FATWA_BOOKS.concat(D.SCHOLAR_BOOKS);
+    opts = opts || {};
+    var ids = (opts.books || D.FATWA_BOOKS.concat(D.SCHOLAR_BOOKS)).slice();
     if (opts.userBooks !== false) ids = ids.concat(D.userBookIds());
+    var NORM = window.ArNorm.norm;
+    var map = (window.IMAM.ENRICH || {})[t.id] || {};
+    var eq = map.eq || (t.kw || []).slice(0, 5).filter(function (k) { var n = NORM(k); return n.indexOf(' ') > 0 || n.replace(/^ال/, '').length >= 4; });
+    if (!eq.length) eq = [t.title];
+    var ex = map.ex || [];
+    var perPoint = opts.perPoint || 1, endMax = opts.endMax === undefined ? 5 : opts.endMax;
     return D.loadBooks(ids, onProgress).then(function () { return D.loadFatwas(); }).then(function () {
-      var usedUnits = {}, usedBy = {};
+      var usedUnits = {}, usedBy = {}, usedText = {};
       (t.quotes || []).concat.apply([], pts.map(function (pt) { return pt.quotes; })).forEach(function (q) { if (q.id) usedUnits['F' + q.id] = 1; });
-      // عبارات الموضوع الرئيسة: يجب أن يتضمن سؤال الفتوى أو عنوانها إحداها
-      var anchors = (t.kw || []).slice(0, 5).filter(function (k) { var n = window.ArNorm.norm(k); return n.indexOf(' ') > 0 || n.replace(/^ال/, '').length >= 4; });
-      if (!anchors.length) anchors = [t.title];
-      function relevant(title, question) {
-        var n = window.ArNorm.norm(title + ' ' + (question || ''));
-        return anchors.some(function (k) { return D.hasPhrase(n, k); });
+      function headOk(head) {
+        var n = NORM(head || '');
+        if (!eq.some(function (k) { return D.hasPhrase(n, k); })) return false;
+        if (ex.some(function (k) { return D.hasPhrase(n, k); })) return false;
+        return true;
       }
-      function candidates(q) {
-        var c = D.searchBooks(q, ids, { limit: 120, text: true }).map(function (x) {
+      var cache = {};
+      function candidates(q, deep) {
+        var key = q + '|' + !!deep;
+        if (cache[key]) return cache[key].filter(function (x) { return !usedUnits[x.key]; });
+        var c = D.searchBooks(q, ids, { limit: deep ? 150 : 80, text: !!deep }).map(function (x) {
           var m = D.libBook(x.id), u = D.bookUnit(x.id, x.i);
-          return { key: x.id + ':' + x.i, sc: x.sc + (m.user ? 6 : 0), scholar: m.scholar, ok: m.user || relevant(u.title, u.text.slice(0, 400)), make: function () { return D.bookQuote(u, 650); } };
+          return { key: x.id + ':' + x.i, sc: x.sc + (m.user ? 6 : 0), scholar: m.scholar, user: !!m.user, make: function () { return D.bookQuote(u, 650); } };
         });
-        D.searchFatwas(q, { limit: 12, deep: false }).forEach(function (r) {
-          c.push({ key: 'F' + r.f.id, sc: r.sc / 3, scholar: 'الشيخ عبد العزيز بن باز رحمه الله', ok: relevant(r.f.title, r.f.q), make: function () {
+        D.searchFatwas(q, { limit: 25, deep: false }).forEach(function (r) {
+          c.push({ key: 'F' + r.f.id, sc: r.sc / 3, scholar: 'الشيخ عبد العزيز بن باز رحمه الله', make: function () {
             var a = D.stripFatwaIntro(r.f.a), qq = (r.f.q || '').replace(/\s*\(\d+\)\s*من\s[^؟?]*$/, '').replace(/^\s*(سماحة الشيخ|السؤال)[^:]{0,40}:\s*/, '').trim();
             return { kind: 'fatwa', scholar: 'الشيخ عبد العزيز بن باز رحمه الله', id: r.f.id, title: r.f.title, series: r.f.series, link: r.f.link, question: qq.length > 260 ? qq.slice(0, 250) + ' …' : qq, text: D.excerpt(a, 650), partial: a.length > 650 };
           } });
         });
-        return c.filter(function (x) { return x.ok && !usedUnits[x.key]; });
+        cache[key] = c;
+        return c.filter(function (x) { return !usedUnits[x.key]; });
       }
-      var NORM = window.ArNorm.norm;
-      // التحقق من مناسبة النص المقتبس نفسه (السؤال وبداية الجواب)
-      function quoteOk(q, need) {
-        if (q.user) return true;
-        // الرأس: السؤال إن وُجد، وإلا عنوان الوحدة (عنوان المقال أو الفصل)
-        var head = NORM(q.question || q.title || '');
-        if (!anchors.some(function (k) { return D.hasPhrase(head, k); })) return false;
-        if (need && need.length && !need.some(function (w) { return D.hasPhrase(head, w); })) return false;
-        return true;
+      // ترتيب النقول المقبولة: العبارة الأدق من خريطة الموضوع أولاً، والسؤال المركّز (القصير) أولى،
+      // مع تقديم العالم الأقل اقتباساً للتنويع
+      function eqRank(head) {
+        var n = NORM(head);
+        for (var k = 0; k < eq.length; k++) if (D.hasPhrase(n, eq[k])) return k;
+        return 99;
       }
       function pick(c, need) {
-        // الأقل استعمالاً من العلماء أولاً ثم الأعلى مطابقة
-        c.sort(function (a, b) { return ((usedBy[a.scholar] || 0) - (usedBy[b.scholar] || 0)) || (b.sc - a.sc); });
-        for (var i = 0; i < c.length; i++) {
+        c = c.slice().sort(function (a, b) { return b.sc - a.sc; });
+        var ok = [];
+        for (var i = 0; i < c.length && ok.length < 25; i++) {
+          if (usedUnits[c[i].key]) continue;
           var q = c[i].make();
-          if (!q.text || q.text.length < 120 || !quoteOk(q, need)) continue;
-          usedUnits[c[i].key] = 1; usedBy[c[i].scholar] = (usedBy[c[i].scholar] || 0) + 1;
-          return q;
+          if (!q.text || q.text.length < 120) continue;
+          var head = q.question || q.title || '';
+          if (c[i].user ? !headOk(head + ' ' + q.text.slice(0, 200)) : !headOk(head)) continue;
+          if (need && need.length && !need.some(function (w) { return D.hasPhrase(NORM(head), w); })) continue;
+          var sig = NORM(q.text).slice(0, 80);
+          if (usedText[sig]) continue;
+          var qual = (eq.length - eqRank(head)) * 4 + (head.length < 160 ? 6 : head.length < 300 ? 2 : -4) + (c[i].user ? 8 : 0);
+          ok.push({ c: c[i], q: q, sig: sig, qual: qual });
         }
-        return null;
+        if (!ok.length) return null;
+        ok.sort(function (a, b) { return ((usedBy[a.c.scholar] || 0) - (usedBy[b.c.scholar] || 0)) || (b.qual - a.qual); });
+        var best = ok[0];
+        usedUnits[best.c.key] = 1; usedText[best.sig] = 1; usedBy[best.c.scholar] = (usedBy[best.c.scholar] || 0) + 1;
+        return best.q;
       }
+      var eqWords = {};
+      eq.forEach(function (k) { NORM(k).split(' ').forEach(function (w) { eqWords[w.replace(/^ال/, '')] = 1; }); });
+      var pool = [];
+      eq.forEach(function (k) { pool = pool.concat(candidates(k, false)); });
       var per = {};
-      var anchorWords = {};
-      anchors.forEach(function (k) { NORM(k).split(' ').forEach(function (w) { anchorWords[w.replace(/^ال/, '')] = 1; }); });
       pts.forEach(function (pt, i) {
-        // كلمات العنصر المميزة (غير كلمات الموضوع العامة)
-        var need = D.terms(pt.h).filter(function (w) { return w.length > 2 && !anchorWords[w]; });
-        var c = candidates(pt.h);
-        if (!c.length && t.kw && t.kw[0] && need.length) c = candidates(t.kw[0] + ' ' + need.sort(function (a, b) { return b.length - a.length; })[0]);
-        var q = pick(c, need);
-        if (q) per[i] = q;
+        var need = D.terms(pt.h).filter(function (w) { return w.length > 2 && !eqWords[w]; });
+        var c = candidates(pt.h, true).concat(pool);
+        var got = [];
+        var q = need.length ? pick(c, need) : null;
+        if (q) got.push(q);
+        // في الخطب الطويلة: قول آخر للعنصر نفسه (من عالم آخر)، يكفي فيه مطابقة الموضوع
+        while (got.length < perPoint) { var q2 = pick(c, need.length && got.length === 0 ? need : null); if (!q2) break; got.push(q2); }
+        if (got.length) per[i] = got;
       });
       var end = [];
-      var specific = (t.kw || []).filter(function (k) { return NORM(k).split(' ').length >= 2; });
-      (specific.length ? specific : [t.kw && t.kw[0], t.title]).filter(Boolean).forEach(function (qq) {
-        for (var k = 0; k < 3 && end.length < 5; k++) {
-          var c = candidates(qq).filter(function (x) { return !usedBy[x.scholar] || usedBy[x.scholar] < 3; });
-          var q = pick(c); if (!q) break; end.push(q);
-        }
-      });
+      for (var round = 0; round < 3 && end.length < endMax; round++) {
+        eq.forEach(function (k) {
+          if (end.length >= endMax) return;
+          var q = pick(candidates(k, false).filter(function (x) { return (usedBy[x.scholar] || 0) <= round + 1; }));
+          if (q) end.push(q);
+        });
+      }
       return { per: per, end: end };
     });
   };
@@ -271,10 +298,15 @@
   };
 
   // ---------------- الدرس العلمي من موضوع
-  G.lesson = function (t) {
+  // X (اختياري): { tafsir: {ref: نقل}, per: {i: [أقوال]}, masail: [فتاوى بأسئلتها], words: [أقوال أخرى] }
+  G.lesson = function (t, X) {
+    X = X || { tafsir: {}, per: {}, masail: [], words: [] };
     var h = [];
     h.push('<h2 class="kh-title">' + esc(t.title) + '</h2>');
     h.push('<div class="lesson-meta">الباب: ' + esc(D.CATS[t.cat] || '') + '</div>');
+    var nEl = t.points.length;
+    h.push('<h3>خطة الدرس المقترحة</h3><ul><li>المقدمة والأهداف: نحو ٥ دقائق.</li><li>العناصر (' + ar(nEl) + '): نحو ' + ar(Math.max(5, nEl * 7)) + ' دقيقة؛ لكل عنصر أدلته وتفسيرها وشرحه وأقوال العلماء فيه.</li>' +
+      (X.masail.length ? '<li>مسائل وأحكام من فتاوى العلماء: نحو ١٠ دقائق.</li>' : '') + '<li>الفوائد والخاتمة وأسئلة المراجعة: نحو ١٠ دقائق.</li></ul>');
     h.push('<h3>المقدمة</h3>' + p(t.intro));
     if (t.goals && t.goals.length) h.push('<h3>أهداف الدرس</h3><ul>' + t.goals.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul>');
     h.push('<h3>العناصر الرئيسية</h3><ol>' + t.points.map(function (pt) { return '<li>' + esc(pt.h) + '</li>'; }).join('') + '</ol>');
@@ -282,19 +314,43 @@
       h.push('<h3>' + (ORD[i] || (i + 1)) + ': ' + esc(pt.h) + '</h3>');
       if (pt.ayat.length || pt.hadith.length) {
         h.push('<h4 class="sub">الأدلة</h4>');
-        pt.ayat.forEach(function (a) { h.push(G.ayahHTML(a, 'قال الله تعالى:')); });
+        pt.ayat.forEach(function (a) {
+          h.push(G.ayahHTML(a, 'قال الله تعالى:'));
+          var tq = X.tafsir[a.ref];
+          if (tq) h.push(G.quoteHTML(tq));
+        });
         pt.hadith.forEach(function (hd) { h.push(G.hadithHTML(hd)); });
       }
       h.push('<h4 class="sub">الشرح المبسط</h4>');
       pt.body.forEach(function (b) { h.push(p(b)); });
-      if (pt.quotes.length) { h.push('<h4 class="sub">من أقوال العلماء</h4>'); pt.quotes.forEach(function (q) { h.push(G.quoteHTML(q)); }); }
+      var qs = pt.quotes.filter(function (q) { return q.kind !== 'tafsir'; }).concat(X.per[i] || []);
+      if (qs.length) { h.push('<h4 class="sub">من أقوال العلماء في هذا العنصر</h4>'); qs.forEach(function (q) { h.push(G.quoteHTML(q)); }); }
     });
-    if (t.quotes && t.quotes.length) { h.push('<h3>أقوال العلماء الموثقة</h3>'); t.quotes.forEach(function (q) { h.push(G.quoteHTML(q)); }); }
+    if (t.quotes && t.quotes.length || X.words.length) { h.push('<h3>من كلام أهل العلم في الباب</h3>'); (t.quotes || []).concat(X.words).forEach(function (q) { h.push(G.quoteHTML(q)); }); }
+    if (X.masail.length) {
+      h.push('<h3>مسائل وأحكام من فتاوى العلماء</h3><p class="muted">أسئلة وردت على أهل العلم في هذا الباب بأجوبتها، تصلح للمدارسة والنقاش:</p>');
+      X.masail.forEach(function (q, k) { h.push('<h4 class="sub">المسألة ' + ar(k + 1) + '</h4>'); h.push(G.quoteHTML(q)); });
+    }
     if (t.benefits && t.benefits.length) h.push('<h3>فوائد عملية</h3><ul>' + t.benefits.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>');
     h.push('<h3>الخاتمة</h3>' + (t.targhib ? p(t.targhib) : '') + (t.tarhib ? p(t.tarhib) : '') + p('نسأل الله أن يرزقنا العلم النافع والعمل الصالح، وصلى الله وسلم على نبينا محمد وعلى آله وصحبه أجمعين.'));
     if (t.questions && t.questions.length) h.push('<h3>أسئلة للمراجعة</h3><ol>' + t.questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol>');
-    h.push('<div class="note">الشرح المبسط من إعداد التطبيق تذكيراً وتقريباً، والنصوص والأقوال منقولة بحروفها من مصادرها المذكورة.</div>');
+    h.push('<div class="note">الشرح المبسط من إعداد التطبيق تذكيراً وتقريباً، والنصوص والأقوال منقولة بحروفها من مصادرها المذكورة. اختيرت أقوال العلماء والمسائل آلياً بمطابقة موضوع الدرس، فراجع مناسبتها.</div>');
     return { html: h.join('\n'), title: t.title, topicId: t.id };
+  };
+
+  // الدرس الكامل: تفسير آيات الأدلة + أقوال العلماء لكل عنصر + مسائل من الفتاوى
+  G.lessonFull = function (t, opts) {
+    opts = opts || {};
+    var jobs = [];
+    t.points.forEach(function (pt) { pt.ayat.forEach(function (a) { jobs.push(a); }); });
+    var X = { tafsir: {}, per: {}, masail: [], words: [] };
+    return Promise.all(jobs.map(function (a) { return tafsirExcerpt('saadi', a.s, a.a1, 900).then(function (q) { if (q) X.tafsir[a.ref] = q; }); }))
+      .then(function () { return G.enrich(t, t.points, { books: D.FATWA_BOOKS.concat(D.LESSON_BOOKS), perPoint: 2, endMax: 10, userBooks: opts.userBooks }, opts.onProgress); })
+      .then(function (E) {
+        X.per = E.per;
+        E.end.forEach(function (q) { (q.question ? X.masail : X.words).push(q); });
+        return G.lesson(t, X);
+      });
   };
 
   // ---------------- درس تفسير لآيات محددة

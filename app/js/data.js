@@ -259,7 +259,7 @@
   D.bookCite = function (u) {
     var m = u.m, loc;
     if (!u.p) loc = 'المقطع ' + IMAM.ar(u.i + 1);
-    else { loc = m.vols > 1 ? 'ج' + IMAM.ar(u.v) + ' ص' + IMAM.ar(u.p) : 'ص' + IMAM.ar(u.p); if (u.pe && u.pe !== u.p) loc += '–' + IMAM.ar(u.pe); }
+    else { loc = m.vols > 1 ? (m.volLabel ? m.volLabel + ' ' : 'ج') + IMAM.ar(u.v) + ' ص' + IMAM.ar(u.p) : 'ص' + IMAM.ar(u.p); if (u.pe && u.pe !== u.p) loc += '–' + IMAM.ar(u.pe); }
     return (m.user ? '«' + m.short + '» – ' + m.scholar : m.short) + ' (' + loc + ')' + (u.no ? '، فتوى رقم (' + IMAM.ar(u.no) + ')' : '');
   };
   D.bookQuote = function (u, max) {
@@ -282,7 +282,9 @@
     ans = ans.replace(/\n+/g, ' ').trim();
     return { kind: 'book', book: u.book, i: u.i, scholar: u.m.scholar, user: !!u.m.user, bookName: u.m.name, title: u.title, question: question, cite: D.bookCite(u), edition: u.m.edition, text: D.excerpt(ans, max), partial: ans.length > max };
   };
-  D.SCHOLAR_BOOKS = ['zad', 'dawa', 'wabil'];
+  // كتب ابن القيم في أعمال القلوب والسلوك (زاد المعاد أغلبه سيرة وفقه فيُستعمل في الدروس فقط)
+  D.SCHOLAR_BOOKS = ['dawa', 'wabil', 'ibnbadis-tafsir'];
+  D.LESSON_BOOKS = ['zad', 'dawa', 'wabil', 'ibnbadis-tafsir'];
   D.FATWA_BOOKS = ['lajna', 'binbaz-majmu', 'uthaymeen-majmu', 'uthaymeen-nur', 'uthaymeen-arkan', 'fawzan-majmu'];
 
   // ---------------- مجموع الفتاوى

@@ -49,6 +49,11 @@ BOOKS = [
        name='الداء والدواء (الجواب الكافي)', scholar='الإمام ابن قيم الجوزية رحمه الله', short='الداء والدواء', edition='تحقيق: محمد أجمل الإصلاحي – دار عالم الفوائد'),
   dict(id='wabil', file='0775AH/data/0751IbnQayyimJawziyya/0751IbnQayyimJawziyya.WabilSayyib/0751IbnQayyimJawziyya.WabilSayyib.Shamela0000216-ara1', kind='book', mode='heads',
        name='الوابل الصيب من الكلم الطيب', scholar='الإمام ابن قيم الجوزية رحمه الله', short='الوابل الصيب', edition='نسخة المكتبة الشاملة'),
+  dict(id='ibnbadis-tafsir', file='1375AH/data/1359CabdHamidIbnBadis/1359CabdHamidIbnBadis.Tafsir/1359CabdHamidIbnBadis.Tafsir.ShamAY0000055-ara1', kind='book', mode='heads',
+       name='مجالس التذكير من كلام الحكيم الخبير (تفسير ابن باديس)', scholar='العلامة عبد الحميد بن باديس رحمه الله', short='تفسير ابن باديس', edition='نسخة المكتبة الشاملة'),
+  dict(id='sharia-journal', file='RAW19/4315.bok.json', kind='book', mode='shamela', vol_label='العدد',
+       name='جريدة «الشريعة النبوية المحمدية» – لسان حال جمعية العلماء المسلمين الجزائريين', scholar='جمعية العلماء المسلمين الجزائريين (بإشراف ابن باديس)', short='جريدة الشريعة',
+       edition='قسنطينة 1352هـ / 1933م – تصدرها الجمعية تحت إشراف رئيسها عبد الحميد بن باديس، ويرأس تحريرها العقبي والزاهري'),
   dict(id='umda', file='0600AH/data/0600CabdGhaniMaqdisi/0600CabdGhaniMaqdisi.CumdatAhkam/0600CabdGhaniMaqdisi.CumdatAhkam.Shamela0006075-ara1', kind='book', mode='heads',
        name='عمدة الأحكام من كلام خير الأنام', scholar='الحافظ عبد الغني المقدسي رحمه الله', short='عمدة الأحكام', edition='نسخة المكتبة الشاملة'),
   dict(id='albani-adab-sahih', file='1425AH/data/1420MuhammadNasirDinAlbani/1420MuhammadNasirDinAlbani.SahihAdabMufrad/1420MuhammadNasirDinAlbani.SahihAdabMufrad.Shamela0001341-ara1', kind='book', mode='heads',
@@ -80,7 +85,7 @@ def parse(path):
         if not line.strip():
             continue
         if line.startswith('### '):
-            items.append(['h', re.sub(r'^###\s*\|+\s*', '', line)])
+            items.append(['h', re.sub(r'^###\s*\|+\s*(AUTO\s+)?', '', line)])
         elif line.startswith('#'):
             items.append(['p', line.lstrip('#').strip()])
         else:
@@ -175,6 +180,28 @@ def w(path, key, obj):
         f.write('IMAM.reg(%s,%s);' % (json.dumps(key), json.dumps(obj, ensure_ascii=False, separators=(',', ':'))))
     return os.path.getsize(path)
 
+def shamela_units(path):
+    """ملف الشاملة الخام (bok.json): وحدة لكل صفحة، وعنوانها من فهرس الكتاب"""
+    d = json.load(open(path, encoding='utf-8'))
+    bkey = [k for k in d if re.match(r'^b\d+$', k)][0]
+    tkey = [k for k in d if re.match(r'^t\d+$', k)]
+    toc = sorted(((t['id'], t['tit']) for t in (d[tkey[0]] if tkey else [])), key=lambda x: x[0])
+    units = []
+    for x in d[bkey]:
+        t = clean((x.get('nass') or '').replace('\r', '\n'))
+        t = re.sub(r'^[_ـ…\s]+$', '', t, flags=re.M)
+        t = re.sub(r'\n{2,}', '\n', t).strip()
+        if len(t) < 40:
+            continue
+        title = ''
+        for tid, tt in toc:
+            if tid <= x['id']: title = tt
+            else: break
+        v = int(x['part']) if str(x.get('part') or '').isdigit() else 1
+        p = int(x['page']) if str(x.get('page') or '').isdigit() else 0
+        units.append({'title': title or ('صفحة %d' % p), 't': t, 'v': v, 'p': p, 'pe': p, 'sec': title, 'no': ''})
+    return units
+
 def main():
     only = set(sys.argv[1:])
     meta = []
@@ -184,7 +211,7 @@ def main():
         path = os.path.join(OITI, b['file'])
         if not os.path.exists(path):
             print('مفقود', b['id']); continue
-        us = units(parse(path), b['mode'])
+        us = shamela_units(path) if b['mode'] == 'shamela' else units(parse(path), b['mode'])
         rows = [[u['title'], u['t'], u['v'], u['p'], u['pe'], u['sec'], u['no']] for u in us]
         # تقسيم إلى أجزاء ~4MB
         parts, cur, size = [], [], 0
@@ -203,6 +230,7 @@ def main():
                 toc.append([i, r[0] if b['kind'] == 'book' else r[5], r[2], r[3]])
                 last = r[5]
         m = {k: b[k] for k in ('id', 'kind', 'name', 'scholar', 'short', 'edition')}
+        if b.get('vol_label'): m['volLabel'] = b['vol_label']
         m.update(parts=len(parts), units=len(rows), size=total, vols=max(r[2] for r in rows), src='OpenITI: ' + os.path.basename(b['file']))
         w(os.path.join(OUT, b['id'], 'toc.js'), f'booktoc:{b["id"]}', toc[:6000])
         meta.append(m)
