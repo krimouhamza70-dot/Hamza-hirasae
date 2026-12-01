@@ -6,7 +6,7 @@ SetCompressorDictSize 64
 
 !define APPNAME "الإمام"
 !define APPID "AlImam"
-!define VERSION "1.3.1"
+!define VERSION "1.4.0"
 !ifndef STAGE
   !define STAGE "stage"
 !endif
@@ -18,7 +18,7 @@ InstallDirRegKey HKCU "Software\${APPID}" "InstallDir"
 RequestExecutionLevel user
 BrandingText "الإمام – العلم الشرعي على منهج الكتاب والسنة"
 
-VIProductVersion "1.3.1.0"
+VIProductVersion "1.4.0.0"
 VIAddVersionKey "ProductName" "Al-Imam"
 VIAddVersionKey "FileDescription" "Al-Imam Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -30,7 +30,7 @@ VIAddVersionKey "LegalCopyright" "Open data sources - see app library page"
 !define MUI_UNICON "imam.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "مرحباً بك في تثبيت «الإمام»"
-!define MUI_WELCOMEPAGE_TEXT "«الإمام» موسوعة شرعية ومساعد للإمام والخطيب وطالب العلم:$\r$\n$\r$\n• إعداد خطبة الجمعة من عنوانها بنصوص موثقة$\r$\n• الدروس العلمية بأدلتها$\r$\n• القرآن والتفاسير وكتب الحديث بأحكامها$\r$\n• فتاوى اللجنة الدائمة وابن باز وابن عثيمين والفوزان بمصادرها$\r$\n$\r$\nيعمل التطبيق دون إنترنت. اضغط «التالي» للمتابعة."
+!define MUI_WELCOMEPAGE_TEXT "«الإمام» موسوعة شرعية ومساعد للإمام والخطيب وطالب العلم:$\r$\n$\r$\n• إعداد خطبة الجمعة من عنوانها بنصوص موثقة$\r$\n• الدروس العلمية بأدلتها$\r$\n• القرآن والتفاسير وكتب الحديث بأحكامها$\r$\n• فتاوى اللجنة الدائمة وابن باز وابن عثيمين والفوزان وعلماء نجد بمصادرها$\r$\n• كتب النووي والذهبي وابن كثير وابن رجب وابن حجر$\r$\n$\r$\nيعمل التطبيق دون إنترنت. اضغط «التالي» للمتابعة."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\AlImam.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "تشغيل «الإمام» الآن"
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\دليل الاستعمال.pdf"

@@ -283,9 +283,9 @@
     return { kind: 'book', book: u.book, i: u.i, scholar: u.m.scholar, user: !!u.m.user, bookName: u.m.name, title: u.title, question: question, cite: D.bookCite(u), edition: u.m.edition, text: D.excerpt(ans, max), partial: ans.length > max };
   };
   // كتب ابن القيم في أعمال القلوب والسلوك (زاد المعاد أغلبه سيرة وفقه فيُستعمل في الدروس فقط)
-  D.SCHOLAR_BOOKS = ['dawa', 'wabil', 'ibnbadis-tafsir'];
-  D.LESSON_BOOKS = ['zad', 'dawa', 'wabil', 'ibnbadis-tafsir'];
-  D.FATWA_BOOKS = ['lajna', 'binbaz-majmu', 'uthaymeen-majmu', 'uthaymeen-nur', 'uthaymeen-arkan', 'fawzan-majmu'];
+  D.SCHOLAR_BOOKS = ['dawa', 'wabil', 'ibnbadis-tafsir', 'rajab-lataif', 'rajab-jami', 'rajab-qubur', 'rajab-takhwif', 'rajab-maghfira', 'rajab-kurba', 'dhahabi-kabair', 'nawawi-adhkar', 'nawawi-bustan', 'nawawi-tibyan', 'ibnkathir-nihaya', 'ibnkathir-fadail', 'hajar-khisal', 'hamad-tawba'];
+  D.LESSON_BOOKS = D.SCHOLAR_BOOKS.concat(['zad', 'nawawi-muslim', 'hajar-fath', 'rajab-fath', 'ibnkathir-qisas', 'afifi-tawhid', 'ghunayman-minhaj', 'dhahabi-uluww']);
+  D.FATWA_BOOKS = ['lajna', 'binbaz-majmu', 'uthaymeen-majmu', 'uthaymeen-nur', 'uthaymeen-arkan', 'fawzan-majmu', 'mibrahim-fatawa', 'jibrin-fatawa', 'durar-saniyya'];
 
   // ---------------- مجموع الفتاوى
   D.majmuMeta = function () { return D.manifest().books.find(function (b) { return b.id === 'majmu'; }); };

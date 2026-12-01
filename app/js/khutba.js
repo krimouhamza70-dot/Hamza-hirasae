@@ -31,14 +31,17 @@
   G.quoteHTML = function (q) {
     var src;
     if (q.kind === 'fatwa') src = 'فتاوى الشيخ ابن باز – ' + esc(q.series) + '، فتوى: «' + esc(q.title) + '» – الموقع الرسمي: <a href="' + esc(q.link) + '" target="_blank" rel="noopener">binbaz.org.sa</a>';
-    else if (q.kind === 'book') src = esc(q.cite) + ' – <a href="#/library/book/' + esc(q.book) + '/' + q.i + '">فتح النص كاملاً</a>';
+    else if (q.kind === 'book') {
+      var sec = (q.title || '').replace(/\s*\(تابع\)\s*$/, '').trim();
+      src = esc(q.cite) + (sec && !q.question && sec.length < 120 ? '، باب: «' + esc(sec) + '»' : '') + ' – <a href="#/library/book/' + esc(q.book) + '/' + q.i + '">فتح النص كاملاً</a>';
+    }
     else if (q.kind === 'majmu') src = esc('مجموع الفتاوى لابن تيمية (' + ar(parseInt(q.vol, 10)) + '/' + ar(q.page) + ')');
     else src = esc(q.book + '، تفسير سورة ' + q.sname + '، الآية ' + ar(q.ref.split(':')[1]));
     var ref = q.kind === 'book' ? 'B:' + q.book + ':' + q.i : q.kind === 'fatwa' ? 'F:' + q.id : q.kind === 'majmu' ? 'M:' + q.vol + '/' + q.page : 'T:' + q.ed + ':' + q.ref;
-    var isLajna = /اللجنة الدائمة/.test(q.scholar || '');
+    var isLajna = /^(اللجنة|علماء|جمعية)/.test(q.scholar || '');
     var lead, body;
     if (q.question && q.kind !== 'tafsir') {
-      lead = (isLajna ? 'سُئلت ' + esc(q.scholar) : 'سُئل ' + esc(q.scholar)) + ':';
+      lead = (isLajna ? (/^علماء/.test(q.scholar) ? 'وسُئل ' : 'سُئلت ') + esc(q.scholar) : 'سُئل ' + esc(q.scholar)) + ':';
       body = '<span class="qq">«' + esc(q.question) + '»</span> <span class="lead">' + (isLajna ? 'فأجابت:' : 'فأجاب:') + '</span> <span class="qq">«' + esc(q.text) + '»</span>';
     } else {
       lead = isLajna ? 'وجاء في فتاوى ' + esc(q.scholar) + ':' : (q.user ? 'وجاء في كتاب «' + esc(q.bookName) + '» لـ' + esc(q.scholar) + ':' : 'قال ' + esc(q.scholar) + ':');
