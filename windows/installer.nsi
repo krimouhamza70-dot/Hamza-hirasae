@@ -6,7 +6,7 @@ SetCompressorDictSize 64
 
 !define APPNAME "الإمام"
 !define APPID "AlImam"
-!define VERSION "1.3.0"
+!define VERSION "1.3.1"
 !ifndef STAGE
   !define STAGE "stage"
 !endif
@@ -18,7 +18,7 @@ InstallDirRegKey HKCU "Software\${APPID}" "InstallDir"
 RequestExecutionLevel user
 BrandingText "الإمام – العلم الشرعي على منهج الكتاب والسنة"
 
-VIProductVersion "1.3.0.0"
+VIProductVersion "1.3.1.0"
 VIAddVersionKey "ProductName" "Al-Imam"
 VIAddVersionKey "FileDescription" "Al-Imam Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"

@@ -1,6 +1,6 @@
 {
   "name": "al-imam",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "الإمام – الموسوعة الشرعية: مساعد الإمام والخطيب دون إنترنت",
   "private": true,
   "scripts": {

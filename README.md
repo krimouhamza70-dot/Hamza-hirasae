@@ -8,7 +8,7 @@
 
 ## التثبيت
 
-نزّل [`dist/AlImam-Setup-1.3.0.exe`](dist/AlImam-Setup-1.3.0.exe) وشغّله، فتظهر أيقونة «الإمام» على سطح المكتب.
+نزّل [`dist/AlImam-Setup-1.3.1.exe`](dist/AlImam-Setup-1.3.1.exe) وشغّله، فتظهر أيقونة «الإمام» على سطح المكتب.
 دليل الاستعمال: [`app/guide.html`](app/guide.html) (ويُثبَّت معه بصيغة PDF).
 
 المتطلبات: Windows 10/11 (64 بت). تُعرض الواجهة في نافذة مستقلة عبر Microsoft Edge المثبت مسبقاً في Windows.
