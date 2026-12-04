@@ -6,7 +6,7 @@
   var main;
 
   var NAV = [
-    ['home', 'الرئيسية', '⌂'], ['khutba', 'إعداد خطبة الجمعة', '✎'], ['lessons', 'الدروس العلمية', '❖'],
+    ['home', 'الرئيسية', '⌂'], ['khutba', 'إعداد خطبة الجمعة', '✎'], ['khutab', 'خطب العلماء', '❦'], ['lessons', 'الدروس العلمية', '❖'],
     ['assistant', 'مساعد الإمام', '✦'], ['fatwas', 'الفتاوى', '⚖'], ['hadith', 'الأحاديث النبوية', '۞'],
     ['quran', 'القرآن والتفسير', '۝'], ['library', 'المكتبة والعلماء', '▤'], ['occasions', 'المواسم والمناسبات', '☾'],
     ['saved', 'المحفوظات والسجل', '★'], ['settings', 'الإعدادات', '⚙'],
@@ -105,9 +105,9 @@
       '<div class="chips">' + ['التقوى وأثرها في حياة المسلم', 'بر الوالدين', 'الصلاة وأهميتها', 'خطر الغيبة والنميمة', 'التوبة والرجوع إلى الله', 'فضل يوم الجمعة', 'حقوق الجار', 'تربية الأبناء', 'الإخلاص في العمل', 'الاستعداد للآخرة'].map(function (t) { return '<a href="#/khutba?t=' + encodeURIComponent(t) + '">' + esc(t) + '</a>'; }).join('') + '</div></div></section>' +
       '<section class="stats">' +
       stat(ar('6236'), 'آية مع ' + ar(M.tafsir.length) + ' تفاسير') + stat(ar(hcount.toLocaleString('en')), 'حديثاً في ' + ar(M.hadith.length) + ' كتاباً') +
-      stat(ar(fcount.toLocaleString('en')), 'فتوى للشيخ ابن باز') + stat(ar('37'), 'مجلداً من مجموع الفتاوى') + stat(ar(D.topics().length), 'موضوعاً معداً للخطب والدروس') + '</section>' +
+      stat(ar(fcount.toLocaleString('en')), 'فتوى للشيخ ابن باز') + stat(ar('37'), 'مجلداً من مجموع الفتاوى') + stat(ar(D.khutabCount().toLocaleString('en')), 'خطبة لأهل العلم') + stat(ar(D.topics().length), 'موضوعاً معداً للخطب والدروس') + '</section>' +
       (occ.length ? '<section class="card"><h3>مناسبات قريبة</h3><ul class="occ">' + occ.map(function (o) { return '<li><a href="#/lessons/' + o.t.id + '">' + esc(o.t.title) + '</a> <span class="muted">' + esc(o.when) + '</span> — <a href="#/khutba?topic=' + o.t.id + '">خطبة</a></li>'; }).join('') + '</ul></section>' : '') +
-      '<section class="grid">' + NAV.slice(1, 10).map(function (n) { return '<a class="tile" href="#/' + n[0] + '"><span class="ic">' + n[2] + '</span><b>' + esc(n[1]) + '</b></a>'; }).join('') + '</section>' +
+      '<section class="grid">' + NAV.slice(1, 11).map(function (n) { return '<a class="tile" href="#/' + n[0] + '"><span class="ic">' + n[2] + '</span><b>' + esc(n[1]) + '</b></a>'; }).join('') + '</section>' +
       '<section class="card note">يعمل التطبيق دون إنترنت بالكامل اعتماداً على المكتبة المخزنة. «الوضع الذكي» اختياري ويحتاج اتصالاً ومفتاح API من الإعدادات. التطبيق أداة مساعدة لا تغني عن الرجوع إلى أهل العلم في النوازل والمسائل الدقيقة.</section>';
     $('.qk', c).addEventListener('submit', function (e) { e.preventDefault(); var t = e.target.t.value.trim(); if (t) location.hash = '#/khutba?t=' + encodeURIComponent(t); });
   }
@@ -161,6 +161,7 @@
           if (r.short) notice += '<br>الخطبة أقصر من المدة المطلوبة؛ يمكنك إضافة كلامك بزر «تعديل»، أو إدراج تفسير الآيات.';
           out.innerHTML = '';
           out.appendChild(docView({ kind: 'khutba', title: title, html: r.html, notice: notice, meta: { topic: topic.id, minutes: minutes } }));
+          var rel = IMAM.h('<div class="khrel"></div>'); out.appendChild(rel); relatedKhutab(title, topic, rel);
           out.scrollIntoView({ behavior: 'smooth' });
         });
       }).catch(function (err) { done(); out.innerHTML = '<div class="card warn">' + esc(err.message) + '</div>'; });
@@ -188,6 +189,52 @@
   }
 
   // ======================================================== الدروس
+  // ======================================================== خطب العلماء
+  function vKhutab(params) {
+    var total = D.khutabCount();
+    var c = page('خطب العلماء', ar(total.toLocaleString('en')) + ' خطبة مكتوبة لـ' + ar(D.khutabBooks().length - D.khutabBooks('classic').length) + ' خطيباً، ومعها ' + ar(D.khutabBooks('classic').length) + ' كتب خطب ومواعظ للأئمة المتقدمين، بنصوصها كما نشرها أصحابها، مع التحقق الآلي من آياتها.');
+    c.innerHTML = '<form class="card row ks"><input name="q" placeholder="ابحث في عناوين الخطب: التوبة، بر الوالدين، رمضان…" value="' + esc(params.q || '') + '"><label class="chk"><input type="checkbox" name="deep"> في نصوص الخطب أيضاً (أبطأ)</label><button class="primary">بحث</button></form><div class="kres"></div>' +
+      D.KH_GROUPS.map(function (g) {
+        var bs = D.khutabBooks(g[0]); if (!bs.length) return '';
+        return '<section class="card"><h3>' + esc(g[1]) + '</h3><div class="khgrid">' + bs.map(function (b) {
+          return '<a class="khcard" href="#/library/book/' + b.id + '"><b>' + esc(g[0] === 'classic' ? b.name : b.scholar.replace(/^الشيخ /, '')) + '</b><span class="muted">' + (g[0] === 'classic' ? esc(b.scholar) : esc(b.role || '')) + '</span><span class="n">' + ar(b.units) + (g[0] === 'classic' ? ' مقطعاً' : ' خطبة') + '</span></a>';
+        }).join('') + '</div></section>';
+      }).join('') +
+      '<section class="card note">المصادر: خطب موقع «ملتقى الخطباء» (khutabaa.com) بأسماء أصحابها، وخطب المسجد النبوي لعام 1432هـ، وكتب الخطب والمواعظ للأئمة المتقدمين من المكتبة الشاملة. الخطباء مختارون من قِبل مستخدم التطبيق. ' +
+      'الآيات المكتوبة بإحالاتها طوبقت آلياً مع نص المصحف: المطابقة تظهر بين ﴿﴾، وما خالفت إحالته يُذكر صوابها، وما لم يتطابق يُعلَّم بـ ⚠. الأحاديث والآثار على عهدة الخطيب.</section>';
+    var f = $('.ks', c), res = $('.kres', c);
+    function run() {
+      var q = f.q.value.trim(); if (!q) { res.innerHTML = ''; return; }
+      var terms = D.terms(q);
+      progress('البحث في الخطب…');
+      D.loadKhutabIndex().then(function () {
+        var hits = D.searchKhutab(q, { limit: 300 }).map(function (k) { return { id: k.id, i: k.i, title: k.title, who: k.who }; });
+        if (!f.deep.checked) return hits;
+        var ids = D.khutabBooks().map(function (b) { return b.id; });
+        return D.loadBooks(ids, function (i, n) { progress('تحميل نصوص الخطب (' + ar(i) + '/' + ar(n) + ')…'); }).then(function () {
+          var seen = {}; hits.forEach(function (h) { seen[h.id + '/' + h.i] = 1; });
+          D.searchBooks(q, ids, { text: true, limit: 400 }).forEach(function (x) { if (seen[x.id + '/' + x.i]) return; var u = D.bookUnit(x.id, x.i); hits.push({ id: x.id, i: x.i, title: u.title, who: u.x && u.x.who || '', text: true }); });
+          return hits;
+        });
+      }).then(function (hits) {
+        done();
+        res.innerHTML = '<div class="card"><h3>النتائج: ' + ar(hits.length) + '</h3>' + (hits.length ? '<ul class="links">' + hits.slice(0, 400).map(function (h) { var b = D.libBook(h.id); return '<li><a href="#/library/book/' + h.id + '/' + h.i + '">' + D.highlight(h.title, terms) + '</a> <span class="muted">– ' + esc(h.who ? 'الشيخ ' + h.who : b.scholar) + (h.text ? ' (في النص)' : '') + '</span></li>'; }).join('') + '</ul>' : '<p class="muted">لا نتائج. جرّب كلمة أخرى أو فعّل البحث في النصوص.</p>') + '</div>';
+      }, fail);
+    }
+    f.onsubmit = function (e) { e.preventDefault(); run(); };
+    if (params.q) run();
+  }
+  // خطب أهل العلم في موضوع خطبة مولَّدة
+  function relatedKhutab(title, topic, box) {
+    D.loadKhutabIndex().then(function () {
+      var r = D.searchKhutab(title, { limit: 10, diverse: true });
+      if (r.length < 4 && topic && topic.title && topic.title !== title) r = r.concat(D.searchKhutab(topic.title, { limit: 10, diverse: true }));
+      if (r.length < 4) r = r.concat(D.searchKhutab(title, { limit: 10, diverse: true, partial: true }));
+      var seen = {}; r = r.filter(function (k) { var key = k.id + '/' + k.i; if (seen[key]) return false; seen[key] = 1; return true; }).slice(0, 10);
+      if (!r.length) return;
+      box.innerHTML = '<section class="card no-print"><h3>خطب أهل العلم في هذا الموضوع</h3><p class="muted">للاستئناس والاستفادة؛ تُفتح بنصها كاملاً كما ألقاها أصحابها.</p><ul class="links">' + r.map(function (k) { var b = D.libBook(k.id); return '<li><a href="#/library/book/' + k.id + '/' + k.i + '">' + esc(k.title) + '</a> <span class="muted">– ' + esc(k.who ? 'الشيخ ' + k.who : b.scholar) + '</span></li>'; }).join('') + '</ul><a href="#/khutab?q=' + encodeURIComponent(title) + '">المزيد في «خطب العلماء» ←</a></section>';
+    }).catch(function () {});
+  }
   function vLessons(params, rest) {
     if (rest[0] && D.topic(rest[0])) {
       var t = D.topic(rest[0]);
@@ -329,12 +376,35 @@
     document.body.appendChild(box);
   }
   function bookUnitDoc(u) {
+    if (u.m.kind === 'khutab') return khutabDoc(u);
     var t = u.text.split(/\n+/).map(function (x) {
       var cls = /^س\s*\d*\s*:/.test(x) ? ' class="q"' : /^ج\s*\d*\s*:/.test(x) ? ' class="a"' : '';
       return '<p' + cls + '>' + esc(x) + '</p>';
     }).join('');
     return '<h2 class="kh-title">' + esc(u.title) + '</h2><div class="lesson-meta">' + esc(u.m.scholar) + (u.sec ? ' – ' + esc(u.sec) : '') + '</div>' + t +
       '<div class="src">المصدر: ' + esc(u.m.name) + '، ' + esc(D.bookCite(u).replace(u.m.short, '').trim()) + ' – ' + esc(u.m.edition) + '. النص من المكتبة الشاملة عبر مشروع OpenITI.</div>';
+  }
+  // نص خطبة: الآيات المطابقة للمصحف بين ﴿﴾، والتنبيه على ما لم يطابق أو خالفت إحالته
+  function khutabDoc(u) {
+    var x = u.x || {}, bad = x.bad || [], fix = x.fix || [], m = u.m, classic = m.group === 'classic';
+    var notes = [];
+    function mark(h) {
+      h = h.replace(/﴿([^﴾]*)﴾/g, '<span class="ayah-in">﴿$1﴾</span>');
+      bad.forEach(function (b) { var e = esc(b); if (e && h.indexOf(e) >= 0) { notes.push('unv'); h = h.replace(e, '<span class="unv" title="لم تتطابق آلياً مع نص المصحف">' + e + '</span><sup class="unv-n">⚠</sup>'); } });
+      fix.forEach(function (f) { var e = esc(f[0]); var k = h.indexOf(e); if (e && k >= 0) { var close = h.indexOf(']', k); if (close > 0) h = h.slice(0, close + 1) + ' <span class="fixref">[الصواب: ' + esc(f[1]) + ']</span>' + h.slice(close + 1); } });
+      return h;
+    }
+    var t = u.text.split(/\n+/).map(function (line) {
+      if (/^عناصر الخطبة\s*:/.test(line)) return '<div class="kh-elems"><b>عناصر الخطبة:</b> ' + esc(line.replace(/^عناصر الخطبة\s*:\s*/, '')) + '</div>';
+      if (/^(الخطبة الأولى|الخطبة الثانية)\s*:?\s*$/.test(line)) return '<h3>' + esc(line.replace(/:$/, '')) + '</h3>';
+      return '<p>' + mark(esc(line)) + '</p>';
+    }).join('');
+    var who = x.who ? 'الشيخ ' + x.who : m.scholar;
+    var check = classic ? '' : '<div class="src">التحقق الآلي من الآيات: ' + (x.ok ? 'طوبقت ' + ar(x.ok) + ' آية مع نص المصحف' : 'لم تُعلَّم الآيات بإحالات في هذا النص') + (fix.length ? '، وصُحِّحت إحالة ' + ar(fix.length) : '') + (bad.length ? '، و<b>' + ar(bad.length) + '</b> لم تتطابق آلياً (معلَّمة بـ ⚠؛ راجعها في المصحف)' : '') + '. الأحاديث والآثار في الخطبة على عهدة الخطيب كما نشرها، فتحقق من درجتها قبل الإلقاء.</div>';
+    var src = classic ? 'المصدر: ' + esc(m.name) + ' – ' + esc(m.scholar) + ' – ' + esc(m.edition) + '. النص من المكتبة الشاملة.' :
+      x.src === 'nabawi' ? 'المصدر: خطب المسجد النبوي – ' + esc(u.sec) + ' (موقع مكتبة المسجد النبوي الشريف، عبر المكتبة الشاملة).' :
+      'المصدر: موقع ملتقى الخطباء' + (x.u ? ' – <a href="' + esc(x.u) + '" target="_blank" rel="noopener">رابط الخطبة</a>' : '') + '.';
+    return '<h2 class="kh-title">' + esc(u.title) + '</h2><div class="lesson-meta">' + esc(who) + (m.role ? ' – ' + esc(m.role) : '') + (u.sec && !x.who && x.src !== 'nabawi' ? ' – ' + esc(u.sec) : '') + '</div>' + t + check + '<div class="src">' + src + '</div>';
   }
   function openBookUnit(u) {
     var box = IMAM.h('<div class="modal"><div class="modal-in"><button class="close no-print" aria-label="إغلاق">×</button></div></div>');
@@ -510,6 +580,7 @@
       '<li>الكتب التسعة والأربعون: مستودع fawazahmed0/hadith-api (المصدر sunnah.com وغيره)، ومعه أحكام المحدثين.</li>' +
       '<li>رياض الصالحين، بلوغ المرام، الأدب المفرد: مستودع elmasri-tayeb/hadith-json.</li>' +
       '<li>التفاسير: مستودع spa5k/tafsir_api.</li>' +
+      '<li>خطب العلماء: موقع ملتقى الخطباء (khutabaa.com) عبر مستودع rn0x/khutbahs-api، وخطب المسجد النبوي 1432هـ وكتب الخطب المتقدمة من المكتبة الشاملة – انظر قسم <a href="#/khutab">خطب العلماء</a>.</li>' +
       '<li>فتاوى الشيخ ابن باز وفهرس كتبه: مستودع rn0x/binbaz_database المأخوذ من binbaz.org.sa.</li>' +
       '<li>مجموع الفتاوى: مستودع hernanda-git/majmu_al_fatawa (kutub.io) – ترخيص CC-BY-4.0.</li>' +
       '<li>فتاوى اللجنة الدائمة، ومجموع فتاوى ابن باز وابن عثيمين والفوزان، وكتب ابن عبد الوهاب وابن القيم وعمدة الأحكام: نصوص المكتبة الشاملة عبر مشروع OpenITI (github.com/OpenITI) – للاستعمال غير التجاري.</li>' +
@@ -519,7 +590,8 @@
   }
   function bookView(id, idx) {
     var m = D.libBook(id);
-    var c = page(m.name, esc(m.scholar) + ' – ' + esc(m.edition) + ' – <a href="#/library">← المكتبة</a>');
+    var kh = m.kind === 'khutab';
+    var c = page(m.name, esc(m.scholar) + (kh ? (m.role ? ' – ' + esc(m.role) : '') + ' – ' + ar(m.units) + (m.group === 'classic' ? ' مقطعاً' : ' خطبة') + ' – <a href="#/khutab">← خطب العلماء</a>' : ' – ' + esc(m.edition) + ' – <a href="#/library">← المكتبة</a>'));
     progress('تحميل الكتاب…');
     D.loadBook(id, function (i, n) { progress('تحميل الكتاب (' + ar(i) + '/' + ar(n) + ')…'); }).then(function (b) {
       done();
@@ -532,11 +604,12 @@
         reader.appendChild(docView({ kind: 'book', title: u.title.slice(0, 90), html: bookUnitDoc(u) }, { history: false }));
       }
       // الفهرس
-      var toc = b.rows.map(function (r, i) { return [i, m.kind === 'book' ? r[0] : r[5], r[2], r[3]]; });
+      var byTitle = m.kind === 'book' || kh;
+      var toc = b.rows.map(function (r, i) { return [i, byTitle ? r[0] : r[5], r[2], r[3], kh && r[7] && r[7].who ? r[7].who : '']; });
       var seen = {}, items = [];
-      toc.forEach(function (t) { var k = t[1] || ''; if (!k || (m.kind !== 'book' && seen[k])) return; seen[k] = 1; items.push(t); });
-      $('.toc', c).innerHTML = '<h3>الفهرس</h3><ul class="links">' + items.slice(0, 3000).map(function (t) { return '<li><a href="#/library/book/' + id + '/' + t[0] + '">' + esc(String(t[1]).slice(0, 90)) + '</a> <span class="muted">' + (m.vols > 1 ? ar(t[2]) + '/' : 'ص') + ar(t[3]) + '</span></li>'; }).join('') + '</ul>';
-      if (idx >= 0) show(idx); else if (m.kind === 'book') show(0);
+      toc.forEach(function (t) { var k = t[1] || ''; if (!k || ((kh ? m.id === 'kh-abuubaid' : m.kind !== 'book') && seen[k])) return; seen[k] = 1; items.push(t); });
+      $('.toc', c).innerHTML = '<h3>' + (kh && m.group !== 'classic' ? 'الخطب (' + ar(items.length) + ')' : 'الفهرس') + '</h3><ul class="links' + (kh ? ' cols' : '') + '">' + items.slice(0, 3000).map(function (t) { return '<li><a href="#/library/book/' + id + '/' + t[0] + '">' + esc(String(t[1]).slice(0, 90)) + '</a> <span class="muted">' + (kh ? (t[4] ? esc(t[4]) : '') : (m.vols > 1 ? ar(t[2]) + '/' : 'ص') + ar(t[3])) + '</span></li>'; }).join('') + '</ul>';
+      if (idx >= 0) show(idx); else if (m.kind === 'book' || (kh && m.group === 'classic')) show(0);
       $('.bs', c).onsubmit = function (e) {
         e.preventDefault(); var q = this.q.value.trim(); if (!q) return;
         var r = D.searchBooks(q, [id], { text: this.deep.checked, limit: 150 }), terms = D.terms(q);
@@ -831,14 +904,15 @@
   }
 
   // ======================================================== التوجيه
-  var ROUTES = { home: vHome, khutba: vKhutba, lessons: vLessons, fatwas: vFatwas, hadith: vHadith, quran: vQuran, library: vLibrary, assistant: vAssistant, occasions: vOccasions, saved: vSaved, settings: vSettings };
+  var ROUTES = { home: vHome, khutba: vKhutba, khutab: vKhutab, lessons: vLessons, fatwas: vFatwas, hadith: vHadith, quran: vQuran, library: vLibrary, assistant: vAssistant, occasions: vOccasions, saved: vSaved, settings: vSettings };
   function route() {
     var h = location.hash.replace(/^#\/?/, '') || 'home';
     var qi = h.indexOf('?'), qs = qi >= 0 ? h.slice(qi + 1) : '', path = (qi >= 0 ? h.slice(0, qi) : h).split('/');
     var params = {};
     qs.split('&').forEach(function (kv) { if (!kv) return; var p = kv.split('='); params[decodeURIComponent(p[0])] = decodeURIComponent((p[1] || '').replace(/\+/g, ' ')); });
     var name = ROUTES[path[0]] ? path[0] : 'home';
-    $$('#nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.r === name); });
+    var navName = name === 'library' && path[1] === 'book' && /^kh-/.test(path[2] || '') ? 'khutab' : name;
+    $$('#nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.r === navName); });
     document.body.classList.remove('menu-open');
     try { ROUTES[name](params, path.slice(1)); } catch (e) { console.error(e); main.innerHTML = '<div class="card warn">حدث خطأ: ' + esc(e.message) + '</div>'; }
   }

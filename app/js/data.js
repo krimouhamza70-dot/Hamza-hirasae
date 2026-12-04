@@ -210,7 +210,33 @@
   };
 
   // ---------------- كتب الفتاوى والكتب العلمية (OpenITI)
-  D.libBooks = function (kind) { return (D.manifest().libbooks || []).filter(function (b) { return !kind || b.kind === kind; }); };
+  // بلا نوع: كتب المكتبة دون حزم الخطب (لها قسمها «خطب العلماء»)
+  D.libBooks = function (kind) { return (D.manifest().libbooks || []).filter(function (b) { return kind ? b.kind === kind : b.kind !== 'khutab'; }); };
+
+  // ---------------- خطب العلماء: حزمة لكل خطيب + فهرس عناوين جامع
+  D.KH_GROUPS = [['classic', 'من كتب الأئمة المتقدمين'], ['haram', 'أئمة الحرمين الشريفين'], ['senior', 'كبار العلماء والمشايخ'], ['other', 'خطباء ومشايخ آخرون'], ['misc', 'خطب متفرقة']];
+  D.khutabBooks = function (group) { return D.libBooks('khutab').filter(function (b) { return !group || (b.group || 'other') === group; }); };
+  D.khutabCount = function () { return D.khutabBooks().filter(function (b) { return b.group !== 'classic'; }).reduce(function (a, b) { return a + b.units; }, 0); };
+  var khIdx = null;
+  D.loadKhutabIndex = function () {
+    if (khIdx) return Promise.resolve(khIdx);
+    return IMAM.load('khutabIndex', 'data/khutab/index.js').then(function (rows) { khIdx = rows.map(function (r) { return { id: r[0], i: r[1], title: r[2], who: r[3], nt: norm(r[2]) }; }); return khIdx; });
+  };
+  // خطب العلماء ذات الصلة بعنوان: مطابقة كل الكلمات أولاً، ثم أكثرها
+  D.searchKhutab = function (q, opts) {
+    opts = opts || {};
+    var terms = D.terms(q); if (!terms.length || !khIdx) return [];
+    var res = [];
+    khIdx.forEach(function (k) {
+      var sc = score(k.nt, terms);
+      if (!sc && opts.partial && terms.length > 1) { var hit = terms.filter(function (t) { return k.nt.indexOf(t) >= 0; }).length; if (hit >= Math.ceil(terms.length * 0.6)) sc = hit * 5; }
+      if (sc) res.push({ k: k, sc: sc - k.nt.length / 200 });
+    });
+    res.sort(function (a, b) { return b.sc - a.sc; });
+    var per = {}, out = [];
+    res.forEach(function (r) { if (opts.diverse && (per[r.k.id] = (per[r.k.id] || 0) + 1) > 2) return; out.push(r.k); });
+    return out.slice(0, opts.limit || 200);
+  };
   var userBooks = [];
   D.userBooks = function () { return userBooks; };
   D.refreshUserBooks = function () { return IMAM.imp ? IMAM.imp.list().then(function (l) { userBooks = l; delete bk.__none; Object.keys(bk).forEach(function (k) { if (k.indexOf('u-') === 0 && !l.some(function (m) { return m.id === k; })) delete bk[k]; }); return l; }) : Promise.resolve([]); };
@@ -237,7 +263,7 @@
   };
   D.bookUnit = function (id, i) {
     var b = bk[id], r = b.rows[i];
-    return { book: id, i: i, title: r[0], text: r[1], v: r[2], p: r[3], pe: r[4], sec: r[5], no: r[6], m: b.m };
+    return { book: id, i: i, title: r[0], text: r[1], v: r[2], p: r[3], pe: r[4], sec: r[5], no: r[6], x: r[7] || null, m: b.m };
   };
   // البحث في العناوين (الأسئلة) أولاً ثم في النص
   D.searchBooks = function (q, ids, opts) {
@@ -258,6 +284,7 @@
   };
   D.bookCite = function (u) {
     var m = u.m, loc;
+    if (m.kind === 'khutab' && m.group !== 'classic') return 'خطبة «' + u.title + '» – ' + (u.x && u.x.who ? 'الشيخ ' + u.x.who : m.scholar);
     if (!u.p) loc = 'المقطع ' + IMAM.ar(u.i + 1);
     else { loc = m.vols > 1 ? (m.volLabel ? m.volLabel + ' ' : 'ج') + IMAM.ar(u.v) + ' ص' + IMAM.ar(u.p) : 'ص' + IMAM.ar(u.p); if (u.pe && u.pe !== u.p) loc += '–' + IMAM.ar(u.pe); }
     return (m.user ? '«' + m.short + '» – ' + m.scholar : m.short) + ' (' + loc + ')' + (u.no ? '، فتوى رقم (' + IMAM.ar(u.no) + ')' : '');

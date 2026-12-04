@@ -8,7 +8,7 @@
 
 ## التثبيت
 
-نزّل [`dist/AlImam-Setup-1.4.0.exe`](dist/AlImam-Setup-1.4.0.exe) وشغّله، فتظهر أيقونة «الإمام» على سطح المكتب.
+نزّل [`dist/AlImam-Setup-1.5.0.exe`](dist/AlImam-Setup-1.5.0.exe) وشغّله، فتظهر أيقونة «الإمام» على سطح المكتب.
 دليل الاستعمال: [`app/guide.html`](app/guide.html) (ويُثبَّت معه بصيغة PDF).
 
 المتطلبات: Windows 10/11 (64 بت). تُعرض الواجهة في نافذة مستقلة عبر Microsoft Edge المثبت مسبقاً في Windows.
@@ -32,6 +32,8 @@
 | فتاوى الشيخ محمد بن إبراهيم، فتاوى ابن جبرين، الدرر السنية (علماء نجد) | نصوص كاملة | OpenITI |
 | النووي، الذهبي، ابن كثير، ابن رجب، ابن حجر (شرح مسلم، السير، البداية والنهاية، جامع العلوم، فتح الباري…) | 30 كتاباً | OpenITI |
 | عفيفي، الخضير (17 شرحاً)، الوادعي، الغنيمان، محمد الحمد، أحمد شاكر، الخضر حسين، محمد عبده، اللحيدان | 26 كتاباً | OpenITI |
+| خطب العلماء: أئمة الحرمين وكبار العلماء و106 خطباء اختارهم المستخدم (`build/khutab-authors.json`)، مع التحقق الآلي من آياتها | 3,899 خطبة | khutabaa.com عبر rn0x/khutbahs-api، والشاملة |
+| الخطب والمواعظ لأبي عبيد، الخطب المنبرية لابن عبد الوهاب، التذكرة في الوعظ لابن الجوزي | 3 كتب | OpenITI / الشاملة |
 | موضوعات معدّة للخطب والدروس بأدلة متحقق منها | 51 موضوعاً | `build/topics/` |
 
 ما ليس متاحاً نصياً في هذه النسخة (الشرح الممتع، السلسلة الصحيحة، المجموعة الثانية من فتاوى اللجنة، مؤلفات العباد والبدر وآل الشيخ والرحيلي)
@@ -64,8 +66,8 @@
 
 ```bash
 # بعد إيداع التغييرات؛ --base هو commit الإصدار الذي يملكه المستخدمون (آخر مثبّت كامل)
-python3 build/make_update.py --version 1.4.0 --base <commit> --notes "ما الجديد"
-git add app/version.json app/js/version.js updates/ && git commit -m "تحديث 1.4.0"
+python3 build/make_update.py --version 1.5.0 --base <commit> --notes "ما الجديد"
+git add app/version.json app/js/version.js updates/ && git commit -m "تحديث 1.5.0"
 # ثم دمج الفرع في main ليصل التحديث إلى المستخدمين
 ```
 
@@ -94,8 +96,9 @@ updates/        قناة تحديث المكتبة
 bash build/fetch_sources.sh                    # تنزيل المصادر
 python3 build/build_data.py                    # بناء حزم app/data
 python3 build/build_books.py                   # كتب الفتاوى والكتب العلمية (OpenITI)
+IMAM_KHUTAB=<khutbahs_details> node build/build_khutab.js   # خطب العلماء + التحقق من آياتها
 node --max-old-space-size=8000 build/resolve_topics.js   # التحقق من الموضوعات وبناء topics.js
-node test/functional.js && node test/ai-mode.js && node test/import-books.js && node test/update-ui.js   # الاختبارات
+node test/functional.js && node test/khutab.js && node test/ai-mode.js && node test/import-books.js && node test/update-ui.js   # الاختبارات
 gcc -I windows test/update_core_test.c -o /tmp/uct && /tmp/uct && bash test/update_e2e.sh /tmp/upd-test
 bash windows/build.sh                          # بناء المثبّت (mingw-w64 + nsis)
 ```
