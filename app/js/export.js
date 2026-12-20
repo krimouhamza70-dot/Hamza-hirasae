@@ -50,6 +50,11 @@
   };
 
   X.print = function (title, inner, fontPt, pdfHint) {
+    if (IMAM.android) {
+      if (pdfHint) IMAM.toast('في نافذة الطباعة اختر: «حفظ بتنسيق PDF»');
+      IMAM.android.print(title || 'الإمام', X.fullHTML(title, inner, fontPt));
+      return;
+    }
     var f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0';
     document.body.appendChild(f);

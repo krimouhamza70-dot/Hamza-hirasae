@@ -117,8 +117,16 @@
     setTimeout(function () { t.classList.add('show'); }, 10);
     setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.remove(); }, 400); }, 3200);
   };
+  // نسخة أندرويد: جسر التطبيق الأصلي (الحفظ والطباعة وفتح الروابط)
+  IMAM.android = window.AlImamAndroid || null;
   IMAM.download = function (name, content, mime) {
     var blob = content instanceof Blob ? content : new Blob([content], { type: mime || 'application/octet-stream' });
+    if (IMAM.android) {
+      var rd = new FileReader();
+      rd.onload = function () { IMAM.android.save(name, mime || blob.type || 'application/octet-stream', String(rd.result).replace(/^data:[^,]*,/, '')); };
+      rd.readAsDataURL(blob);
+      return;
+    }
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;

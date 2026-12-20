@@ -113,6 +113,16 @@ BOOKS = [
        name='صحيح الأدب المفرد', scholar='الشيخ محمد ناصر الدين الألباني رحمه الله', short='صحيح الأدب المفرد', edition='نسخة المكتبة الشاملة'),
   dict(id='albani-adab-daif', file='1425AH/data/1420MuhammadNasirDinAlbani/1420MuhammadNasirDinAlbani.DacifAdabMufrad/1420MuhammadNasirDinAlbani.DacifAdabMufrad.Shamela0001346-ara1', kind='book', mode='heads',
        name='ضعيف الأدب المفرد', scholar='الشيخ محمد ناصر الدين الألباني رحمه الله', short='ضعيف الأدب المفرد', edition='نسخة المكتبة الشاملة'),
+  # --- كتب الخطب المتقدمة (الإصدار 1.5.0): kind=khutab تظهر في قسم «خطب العلماء»
+  dict(id='kh-abuubaid', file='RAW19/26510.bok.json', kind='khutab', group='classic', mode='shamela',
+       name='الخطب والمواعظ', scholar='الإمام أبو عُبيد القاسم بن سلّام (ت 224هـ)', short='الخطب والمواعظ لأبي عبيد',
+       edition='تحقيق: د. رمضان عبد التواب – مكتبة الثقافة الدينية – الطبعة الأولى (ترقيم موافق للمطبوع)'),
+  dict(id='kh-ibnabdulwahhab', file='1225AH/data/1206IbnCabdWahhab/1206IbnCabdWahhab.KhutabMinbariyya/1206IbnCabdWahhab.KhutabMinbariyya.Shamela0007612-ara1', kind='khutab', group='classic', mode='heads',
+       name='الخطب المنبرية', scholar='شيخ الإسلام محمد بن عبد الوهاب (ت 1206هـ)', short='الخطب المنبرية لابن عبد الوهاب',
+       edition='ضمن مؤلفات الشيخ الإمام محمد بن عبد الوهاب – جامعة الإمام محمد بن سعود الإسلامية'),
+  dict(id='kh-ibnjawzi', file='0600AH/data/0597IbnJawzi/0597IbnJawzi.TadhkiraFiWacz/0597IbnJawzi.TadhkiraFiWacz.Shamela0006858-ara1', kind='khutab', group='classic', mode='heads',
+       name='التذكرة في الوعظ', scholar='الإمام أبو الفرج ابن الجوزي (ت 597هـ)', short='التذكرة في الوعظ لابن الجوزي',
+       edition='نسخة المكتبة الشاملة – مواعظ مجالس، لا خطب جمعة بالمعنى الدقيق'),
 ]
 
 PAGE = re.compile(r'PageV(\d+)P(\d+)')
@@ -274,6 +284,16 @@ def main():
             print('مفقود', b['id']); continue
         us = shamela_units(path) if b['mode'] == 'shamela' else units(parse(path), b['mode'])
         rows = [[u['title'], u['t'], u['v'], u['p'], u['pe'], u['sec'], u['no']] for u in us]
+        if b['kind'] == 'khutab':
+            rows = [r for r in rows if r[0].strip() not in ('الغلاف', 'مقدمة المحقق')]
+        if b['kind'] == 'khutab':  # عناوين الخطب المكررة («خطبة له أيضا») تُميَّز برقمها وأول كلماتها
+            n = 0
+            for r in rows:
+                n += 1
+                if not r[0].strip() or re.match(r'^(خطبة له أيضا|خطبة أيضا|خطبة أخرى|صفحة \d+)$', r[0].strip()):
+                    r[0] = 'الخطبة %d: %s' % (n, ' '.join(r[1].split()[:7]))
+                r[5] = ''
+                r.append({})
         # تقسيم إلى أجزاء ~4MB
         parts, cur, size = [], [], 0
         for r in rows:
@@ -287,10 +307,11 @@ def main():
         toc = []
         last = None
         for i, r in enumerate(rows):
-            if b['kind'] == 'book' or r[5] != last:
-                toc.append([i, r[0] if b['kind'] == 'book' else r[5], r[2], r[3]])
+            if b['kind'] in ('book', 'khutab') or r[5] != last:
+                toc.append([i, r[0] if b['kind'] in ('book', 'khutab') else r[5], r[2], r[3]])
                 last = r[5]
         m = {k: b[k] for k in ('id', 'kind', 'name', 'scholar', 'short', 'edition')}
+        if b.get('group'): m['group'] = b['group']
         if b.get('vol_label'): m['volLabel'] = b['vol_label']
         m.update(parts=len(parts), units=len(rows), size=total, vols=max(r[2] for r in rows), src='OpenITI: ' + os.path.basename(b['file']))
         w(os.path.join(OUT, b['id'], 'toc.js'), f'booktoc:{b["id"]}', toc[:6000])
