@@ -13,6 +13,10 @@
 
 المتطلبات: Windows 10/11 (64 بت). تُعرض الواجهة في نافذة مستقلة عبر Microsoft Edge المثبت مسبقاً في Windows.
 
+### أندرويد
+
+ملف `AlImam-1.5.0.apk` (نحو 135 م.ب، أكبر من حدّ GitHub لملفات المستودع فيوزَّع منفصلاً). يعمل دون إنترنت على Android 5.0 فما فوق. الطباعة وPDF عبر خدمة الطباعة في أندرويد («حفظ بتنسيق PDF»)، وملفات Word والنسخ الاحتياطية عبر نافذة الحفظ. التحديث: ثبّت ملف APK الأحدث فوق القديم (يجب أن يكون موقَّعاً بالمفتاح نفسه) فتبقى المحفوظات.
+
 ## المحتوى (كله نصوص حقيقية من مصادر مفتوحة، لا بيانات تجريبية)
 
 | المحتوى | الحجم | المصدر |
@@ -101,6 +105,8 @@ node --max-old-space-size=8000 build/resolve_topics.js   # التحقق من ا�
 node test/functional.js && node test/khutab.js && node test/ai-mode.js && node test/import-books.js && node test/update-ui.js   # الاختبارات
 gcc -I windows test/update_core_test.c -o /tmp/uct && /tmp/uct && bash test/update_e2e.sh /tmp/upd-test
 bash windows/build.sh                          # بناء المثبّت (mingw-w64 + nsis)
+node test/android-sim.js                       # محاكاة بيئة أندرويد
+bash android/build.sh                          # بناء APK (aapt, dalvik-exchange, apksigner, android-sdk-platform-23 من Ubuntu)
 ```
 
 ## تنبيه

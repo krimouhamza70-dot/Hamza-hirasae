@@ -2,3 +2,7 @@ windows/stage/
 windows/res.o
 windows/AlImam.exe
 node_modules/
+dist/*.apk
+dist/*.idsig
+*.jks
+*.keystore

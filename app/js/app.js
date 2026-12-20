@@ -877,7 +877,7 @@
         var cmp = verCmp(j.version, window.IMAM_VERSION || '0');
         if (cmp <= 0) { log.textContent = 'أنت على أحدث إصدار (' + (window.IMAM_VERSION || '') + ').'; return; }
         log.innerHTML = 'يتوفر الإصدار <b>' + esc(j.version) + '</b>' + (j.size ? ' (نحو ' + (j.size / 1048576).toFixed(1) + ' ميغابايت)' : '') + '.<br>' + esc(j.notes || '') +
-          '<br>أغلق نافذة التطبيق ثم افتحه من أيقونته على سطح المكتب، فيعرض عليك تثبيت التحديث.';
+          (IMAM.android ? '<br>نزّل ملف APK الجديد من صفحة المشروع على GitHub (مجلد dist) وثبّته فوق الحالي؛ تبقى محفوظاتك.' : '<br>أغلق نافذة التطبيق ثم افتحه من أيقونته على سطح المكتب، فيعرض عليك تثبيت التحديث.');
       }).catch(function (e) { log.textContent = 'تعذر التحقق: ' + e.message; });
     };
     $('.updclear', c).onclick = function () { IMAM.packClear().then(function () { IMAM.toast('أزيلت الحزم المحدثة؛ أعد تشغيل التطبيق'); }); };
