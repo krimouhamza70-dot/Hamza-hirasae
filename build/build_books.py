@@ -113,6 +113,28 @@ BOOKS = [
        name='صحيح الأدب المفرد', scholar='الشيخ محمد ناصر الدين الألباني رحمه الله', short='صحيح الأدب المفرد', edition='نسخة المكتبة الشاملة'),
   dict(id='albani-adab-daif', file='1425AH/data/1420MuhammadNasirDinAlbani/1420MuhammadNasirDinAlbani.DacifAdabMufrad/1420MuhammadNasirDinAlbani.DacifAdabMufrad.Shamela0001346-ara1', kind='book', mode='heads',
        name='ضعيف الأدب المفرد', scholar='الشيخ محمد ناصر الدين الألباني رحمه الله', short='ضعيف الأدب المفرد', edition='نسخة المكتبة الشاملة'),
+  # --- الشروح والدروس التي اختارها المستخدم (الإصدار 1.6.0)
+  dict(id='sharh-tawhid-taysir', file='1250AH/data/1233SulaymanSibtIbnCabdWahhab/1233SulaymanSibtIbnCabdWahhab.Taysir/1233SulaymanSibtIbnCabdWahhab.Taysir.Shamela0002378-ara1', kind='book', mode='heads', name='تيسير العزيز الحميد في شرح كتاب التوحيد', scholar='الشيخ سليمان بن عبد الله بن محمد بن عبد الوهاب رحمه الله (ت 1233هـ)', short='تيسير العزيز الحميد', edition='نسخة المكتبة الشاملة (ترقيم موافق للمطبوع)', retitle=True, cat='sharh'),
+  dict(id='sharh-tawhid-fathmajid', file='RAW19/2386.bok.json', kind='book', mode='shamela', name='فتح المجيد شرح كتاب التوحيد', scholar='الشيخ عبد الرحمن بن حسن آل الشيخ رحمه الله (ت 1285هـ)', short='فتح المجيد', edition='نسخة المكتبة الشاملة', cat='sharh'),
+  dict(id='sharh-tawhid-saadi', file='RAW19/8529.bok.json', kind='book', mode='shamela', name='القول السديد في مقاصد التوحيد', scholar='العلامة عبد الرحمن بن ناصر السعدي رحمه الله (ت 1376هـ)', short='القول السديد للسعدي', edition='دار النفائس', cat='sharh'),
+  dict(id='sharh-tawhid-duwaish', file='RAW19/7593.bok.json', kind='book', mode='shamela', name='التوضيح المفيد لمسائل كتاب التوحيد', scholar='الشيخ عبد الله بن محمد الدويش رحمه الله (ت 1409هـ)', short='التوضيح المفيد للدويش', edition='نسخة المكتبة الشاملة', cat='sharh'),
+  dict(id='fawzan-usul', file='RAW19/8600.bok.json', kind='book', mode='shamela', name='شرح الأصول الثلاثة', scholar='العلامة صالح بن فوزان الفوزان', short='شرح الأصول الثلاثة للفوزان', edition='مؤسسة الرسالة – الطبعة الأولى 1427هـ', cat='sharh'),
+  dict(id='uthaymeen-wasitiyya', file='RAW19/96858.bok.json', kind='book', mode='shamela', name='مذكرة على العقيدة الواسطية', scholar='العلامة محمد بن صالح العثيمين رحمه الله', short='مذكرة الواسطية لابن عثيمين', edition='نسخة المكتبة الشاملة', cat='sharh'),
+  dict(id='abbad-jibril', file='RAW19/11259.bok.json', kind='book', mode='shamela', name='شرح حديث جبريل في تعليم الدين', scholar='العلامة عبد المحسن بن حمد العباد البدر', short='شرح حديث جبريل للعباد', edition='نسخة المكتبة الشاملة', retitle='num', cat='sharh'),
+  dict(id='saadi-durra', file='RAW19/7614.bok.json', kind='book', mode='shamela', name='الدرة البهية شرح القصيدة التائية في حل المشكلة القدرية', scholar='العلامة عبد الرحمن بن ناصر السعدي رحمه الله', short='الدرة البهية للسعدي', edition='نسخة المكتبة الشاملة', cat='sharh'),
+  dict(id='badr-tadhkira', file='RAW19/11093.bok.json', kind='book', mode='shamela', name='تذكرة المؤتسي شرح عقيدة الحافظ عبد الغني المقدسي', scholar='الشيخ عبد الرزاق بن عبد المحسن البدر', short='تذكرة المؤتسي للبدر', edition='نسخة المكتبة الشاملة', cat='sharh'),
+  dict(id='ibnabilizz-tahawiyya', file='RAW19/10777.bok.json', kind='book', mode='shamela', name='شرح العقيدة الطحاوية', scholar='الإمام ابن أبي العز الحنفي رحمه الله (ت 792هـ)', short='شرح الطحاوية لابن أبي العز', edition='طبعة وزارة الشؤون الإسلامية والأوقاف السعودية', cat='sharh'),
+  dict(id='uthaymeen-riyad', file='RAW19/9260.bok.json', kind='book', mode='shamela', name='شرح رياض الصالحين', scholar='العلامة محمد بن صالح العثيمين رحمه الله', short='شرح رياض الصالحين لابن عثيمين', edition='دار الوطن – الرياض 1426هـ (ترقيم موافق للمطبوع)', cat='sharh'),
+  dict(id='uthaymeen-arbain', file='RAW19/21812.bok.json', kind='book', mode='shamela', name='شرح الأربعين النووية', scholar='العلامة محمد بن صالح العثيمين رحمه الله', short='شرح الأربعين لابن عثيمين', edition='دار الثريا', retitle=True, cat='sharh'),
+  dict(id='binbaz-ifham', file='RAW19/13282.bok.json', kind='book', mode='shamela', name='الإفهام في شرح عمدة الأحكام', scholar='العلامة عبد العزيز بن باز رحمه الله', short='الإفهام لابن باز', edition='نسخة المكتبة الشاملة', cat='sharh'),
+  dict(id='uthaymeen-bulugh', file='RAW19/29558.bok.json', kind='book', mode='shamela', name='فتح ذي الجلال والإكرام بشرح بلوغ المرام', scholar='العلامة محمد بن صالح العثيمين رحمه الله', short='فتح ذي الجلال لابن عثيمين', edition='المكتبة الإسلامية', cat='sharh'),
+  dict(id='uthaymeen-muqaddima', file='RAW19/21521.bok.json', kind='book', mode='shamela', name='شرح مقدمة التفسير لابن تيمية', scholar='العلامة محمد بن صالح العثيمين رحمه الله', short='شرح مقدمة التفسير لابن عثيمين', edition='نسخة المكتبة الشاملة', cat='sharh'),
+  dict(id='jibrin-umda', file='RAW19/7723.bok.json', kind='book', mode='shamela', name='شرح عمدة الأحكام', scholar='الشيخ عبد الله بن عبد الرحمن بن جبرين رحمه الله', short='شرح العمدة لابن جبرين', edition='دروس صوتية قام بتفريغها موقع الشبكة الإسلامية (islamweb)', vol_label='الدرس', cat='durus'),
+  dict(id='humaid-durus', file='RAW19/7735.bok.json', kind='book', mode='shamela', name='دروس الشيخ صالح بن حميد', scholar='الشيخ صالح بن عبد الله بن حميد – إمام المسجد الحرام', short='دروس ابن حميد', edition='دروس صوتية قام بتفريغها موقع الشبكة الإسلامية (islamweb)', vol_label='الدرس', cat='durus'),
+  dict(id='shuraim-durus', file='RAW19/7741.bok.json', kind='book', mode='shamela', name='دروس الشيخ سعود الشريم', scholar='الشيخ سعود بن إبراهيم الشريم – إمام المسجد الحرام سابقاً', short='دروس الشريم', edition='دروس صوتية قام بتفريغها موقع الشبكة الإسلامية (islamweb)', vol_label='الدرس', cat='durus'),
+  dict(id='abbad-durus', file='RAW19/36993.bok.json', kind='book', mode='shamela', name='دروس الشيخ عبد المحسن العباد', scholar='العلامة عبد المحسن بن حمد العباد البدر', short='دروس العباد', edition='دروس صوتية قام بتفريغها موقع الشبكة الإسلامية (islamweb)', vol_label='الدرس', cat='durus'),
+  dict(id='uthaymeen-zad-audio', file='RAW19/142264.bok.json', kind='book', mode='shamela', name='الشرح الصوتي لزاد المستقنع', scholar='العلامة محمد بن صالح العثيمين رحمه الله', short='الشرح الصوتي لزاد المستقنع', edition='تفريغ مكتوب لشرحين صوتيين للشيخ على زاد المستقنع', vol_label='الشرح', cat='durus'),
+  dict(id='shinqiti-zad', file='RAW19/7696.bok.json', kind='book', mode='shamela', name='شرح زاد المستقنع', scholar='الشيخ محمد بن محمد المختار الشنقيطي', short='شرح الزاد للشنقيطي', edition='دروس صوتية قام بتفريغها موقع الشبكة الإسلامية (islamweb)', vol_label='الدرس', cat='durus'),
   # --- كتب الخطب المتقدمة (الإصدار 1.5.0): kind=khutab تظهر في قسم «خطب العلماء»
   dict(id='kh-abuubaid', file='RAW19/26510.bok.json', kind='khutab', group='classic', mode='shamela',
        name='الخطب والمواعظ', scholar='الإمام أبو عُبيد القاسم بن سلّام (ت 224هـ)', short='الخطب والمواعظ لأبي عبيد',
@@ -284,6 +306,25 @@ def main():
             print('مفقود', b['id']); continue
         us = shamela_units(path) if b['mode'] == 'shamela' else units(parse(path), b['mode'])
         rows = [[u['title'], u['t'], u['v'], u['p'], u['pe'], u['sec'], u['no']] for u in us]
+        if b.get('retitle'):  # عناوين عامة أو رقمية («1-»، «الشرح»، عنوان واحد للكتاب كله) تُستبدل بعنوان من النص
+            from collections import Counter
+            common = Counter(r[0] for r in rows).most_common(1)[0][0] if rows else ''
+            prev = ''
+            for r in rows:
+                t0 = re.sub(r'^(CHECK|AUTO)\s*', '', r[0].replace('(تابع)', '').strip())
+                generic = (not re.search(r'[\u0621-\u064A]', t0) or re.match(r'^(الشرح|صفحة \d+|من فوائد هذا الحديث:?\.?)$', t0)
+                           or (t0 == common and len(rows) > 20))
+                if not generic:
+                    r[0] = re.sub(r'^[\-–\s\[]+|[\]\s]+$', '', r[0]); prev = r[0]; continue
+                m = re.search(r'^(الحديث (?:ال)?\S+(?: \S+){0,3})', r[1], re.M)
+                if not m and b['retitle'] == 'num':
+                    m = re.search(r'^(\d+\s*[ـ\-–]\s*\S.{0,70})', r[1], re.M)
+                if m:
+                    prev = m.group(1).strip().rstrip(':') ; r[0] = prev
+                elif prev:
+                    r[0] = prev + ' (تابع)'
+                else:
+                    r[0] = ' '.join(r[1].split()[:8]) + '…'
         if b['kind'] == 'khutab':
             rows = [r for r in rows if r[0].strip() not in ('الغلاف', 'مقدمة المحقق')]
         if b['kind'] == 'khutab':  # عناوين الخطب المكررة («خطبة له أيضا») تُميَّز برقمها وأول كلماتها
@@ -312,6 +353,7 @@ def main():
                 last = r[5]
         m = {k: b[k] for k in ('id', 'kind', 'name', 'scholar', 'short', 'edition')}
         if b.get('group'): m['group'] = b['group']
+        if b.get('cat'): m['cat'] = b['cat']
         if b.get('vol_label'): m['volLabel'] = b['vol_label']
         m.update(parts=len(parts), units=len(rows), size=total, vols=max(r[2] for r in rows), src='OpenITI: ' + os.path.basename(b['file']))
         w(os.path.join(OUT, b['id'], 'toc.js'), f'booktoc:{b["id"]}', toc[:6000])

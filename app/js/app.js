@@ -192,7 +192,7 @@
   // ======================================================== خطب العلماء
   function vKhutab(params) {
     var total = D.khutabCount();
-    var c = page('خطب العلماء', ar(total.toLocaleString('en')) + ' خطبة مكتوبة لـ' + ar(D.khutabBooks().length - D.khutabBooks('classic').length) + ' خطيباً، ومعها ' + ar(D.khutabBooks('classic').length) + ' كتب خطب ومواعظ للأئمة المتقدمين، بنصوصها كما نشرها أصحابها، مع التحقق الآلي من آياتها.');
+    var c = page('خطب العلماء', ar(total.toLocaleString('en')) + ' خطبة مكتوبة لـ' + ar(D.khutabBooks().length - D.khutabBooks('classic').length - D.khutabBooks('audio').length) + ' خطيباً، ومعها ' + ar(D.khutabBooks('classic').length) + ' كتب خطب ومواعظ للأئمة المتقدمين، بنصوصها كما نشرها أصحابها، مع التحقق الآلي من آياتها.');
     c.innerHTML = '<form class="card row ks"><input name="q" placeholder="ابحث في عناوين الخطب: التوبة، بر الوالدين، رمضان…" value="' + esc(params.q || '') + '"><label class="chk"><input type="checkbox" name="deep"> في نصوص الخطب أيضاً (أبطأ)</label><button class="primary">بحث</button></form><div class="kres"></div>' +
       D.KH_GROUPS.map(function (g) {
         var bs = D.khutabBooks(g[0]); if (!bs.length) return '';
@@ -200,7 +200,7 @@
           return '<a class="khcard" href="#/library/book/' + b.id + '"><b>' + esc(g[0] === 'classic' ? b.name : b.scholar.replace(/^الشيخ /, '')) + '</b><span class="muted">' + (g[0] === 'classic' ? esc(b.scholar) : esc(b.role || '')) + '</span><span class="n">' + ar(b.units) + (g[0] === 'classic' ? ' مقطعاً' : ' خطبة') + '</span></a>';
         }).join('') + '</div></section>';
       }).join('') +
-      '<section class="card note">المصادر: خطب موقع «ملتقى الخطباء» (khutabaa.com) بأسماء أصحابها، وخطب المسجد النبوي لعام 1432هـ، وكتب الخطب والمواعظ للأئمة المتقدمين من المكتبة الشاملة. الخطباء مختارون من قِبل مستخدم التطبيق. ' +
+      '<section class="card note">المصادر: خطب موقع «ملتقى الخطباء» (khutabaa.com) بأسماء أصحابها، وخطب المسجد النبوي لعام 1432هـ، وكتب الخطب والمواعظ للأئمة المتقدمين من المكتبة الشاملة. والخطب الصوتية المفرّغة آلياً من تسجيلات المشايخ المنشورة على archive.org (آياتها مطابقة للمصحف، وبقية نصها تفريغ آلي يُراجع مع التسجيل). الخطباء مختارون من قِبل مستخدم التطبيق. ' +
       'الآيات المكتوبة بإحالاتها طوبقت آلياً مع نص المصحف: المطابقة تظهر بين ﴿﴾، وما خالفت إحالته يُذكر صوابها، وما لم يتطابق يُعلَّم بـ ⚠. الأحاديث والآثار على عهدة الخطيب.</section>';
     var f = $('.ks', c), res = $('.kres', c);
     function run() {
@@ -400,6 +400,13 @@
       return '<p>' + mark(esc(line)) + '</p>';
     }).join('');
     var who = x.who ? 'الشيخ ' + x.who : m.scholar;
+    if (x.asr) {
+      var mins = Math.round((x.dur || 0) / 60);
+      return '<h2 class="kh-title">' + esc(u.title) + '</h2><div class="lesson-meta">' + esc(who) + (mins ? ' – تسجيل صوتي ' + ar(mins) + ' دقيقة' : '') + '</div>' +
+        '<div class="kh-asr no-print">⚠ <b>مفرّغة آلياً من تسجيل صوتي</b>: الآيات طوبقت مع نص المصحف وكُتبت بنصه (' + ar(x.ayat || 0) + ' موضعاً)، أما بقية الكلام والأحاديث فكما فرّغها البرنامج، وقد يقع فيها خطأ في كلمة أو تحريف في اسم. راجع التسجيل قبل النقل أو الإلقاء.' +
+        (x.file ? ' <a href="' + esc(x.file) + '" target="_blank" rel="noopener">استمع إلى التسجيل</a>' : '') + '</div>' + t +
+        '<div class="src">المصدر: تسجيل صوتي للشيخ منشور على archive.org' + (x.src ? ' – <a href="' + esc(x.src) + '" target="_blank" rel="noopener">صفحة المجموعة</a>' : '') + '. التفريغ آلي (Whisper)، بلا مراجعة بشرية.</div>';
+    }
     var check = classic ? '' : '<div class="src">التحقق الآلي من الآيات: ' + (x.ok ? 'طوبقت ' + ar(x.ok) + ' آية مع نص المصحف' : 'لم تُعلَّم الآيات بإحالات في هذا النص') + (fix.length ? '، وصُحِّحت إحالة ' + ar(fix.length) : '') + (bad.length ? '، و<b>' + ar(bad.length) + '</b> لم تتطابق آلياً (معلَّمة بـ ⚠؛ راجعها في المصحف)' : '') + '. الأحاديث والآثار في الخطبة على عهدة الخطيب كما نشرها، فتحقق من درجتها قبل الإلقاء.</div>';
     var src = classic ? 'المصدر: ' + esc(m.name) + ' – ' + esc(m.scholar) + ' – ' + esc(m.edition) + '. النص من المكتبة الشاملة.' :
       x.src === 'nabawi' ? 'المصدر: خطب المسجد النبوي – ' + esc(u.sec) + ' (موقع مكتبة المسجد النبوي الشريف، عبر المكتبة الشاملة).' :
@@ -553,6 +560,7 @@
   function localStorageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
   // ======================================================== المكتبة
+  function libRow(b) { return '<tr><td><a href="#/library/book/' + b.id + '">' + esc(b.name) + '</a></td><td>' + esc(b.scholar) + '</td><td>' + ar(b.units) + ' وحدة' + (b.vols > 1 ? ' في ' + ar(b.vols) + ' ' + (b.volLabel === 'الدرس' ? 'درساً' : b.volLabel === 'الشرح' ? 'شرحاً' : 'جزءاً') : '') + '<div class="muted">' + esc(b.edition) + '</div></td></tr>'; }
   function vLibrary(params, rest) {
     if (rest[0] === 'majmu') return majmuView(rest[1], +(rest[2] || 1));
     if (rest[0] === 'book' && D.libBook(rest[1])) return bookView(rest[1], rest[2] === undefined ? -1 : +rest[2]);
@@ -564,8 +572,9 @@
     c.innerHTML = '<section class="card"><h3>كتبي المستوردة</h3><p class="muted">أضف كتبك (PDF، Word، EPUB، نص، HTML، ملفات الشاملة) لتصبح مراجع يُبحث فيها ويُقتبس منها في الخطب والإجابات مع ذكر الكتاب والصفحة.</p>' +
       '<a class="btn primary-btn" href="#/library/import">＋ استيراد كتاب</a>' +
       (ub.length ? '<table class="tbl ub"><tr><th>الكتاب</th><th>المؤلف</th><th>المحتوى</th><th></th></tr>' + ub.map(function (b) { return '<tr><td><a href="#/library/book/' + b.id + '">' + esc(b.name) + '</a></td><td>' + esc(b.scholar) + '</td><td>' + ar(b.units) + ' وحدة – ' + esc(b.format) + (b.hasPages ? ' – بأرقام الصفحات' : '') + '</td><td><button class="delbook" data-id="' + b.id + '">حذف</button></td></tr>'; }).join('') + '</table>' : '<p class="muted">لا توجد كتب مستوردة بعد.</p>') + '</section>' +
+      D.LIB_CATS.map(function (c) { var bs = D.libBooks().filter(function (b) { return b.cat === c[0]; }); return bs.length ? '<section class="card"><h3>' + c[1] + '</h3><p class="muted">' + c[2] + '</p><table class="tbl"><tr><th>الكتاب</th><th>المؤلف</th><th>المحتوى</th></tr>' + bs.map(libRow).join('') + '</table></section>' : ''; }).join('') +
       '<section class="card"><h3>كتب الفتاوى والكتب العلمية</h3><table class="tbl"><tr><th>الكتاب</th><th>المؤلف</th><th>المحتوى</th></tr>' +
-      D.libBooks().map(function (b) { return '<tr><td><a href="#/library/book/' + b.id + '">' + esc(b.name) + '</a></td><td>' + esc(b.scholar) + '</td><td>' + ar(b.units) + (b.kind === 'fatwa' ? ' فتوى/وحدة' : ' فصلاً') + (b.vols > 1 ? ' في ' + ar(b.vols) + ' جزءاً' : '') + '<div class="muted">' + esc(b.edition) + '</div></td></tr>'; }).join('') +
+      D.libBooks().filter(function (b) { return !b.cat; }).map(function (b) { return '<tr><td><a href="#/library/book/' + b.id + '">' + esc(b.name) + '</a></td><td>' + esc(b.scholar) + '</td><td>' + ar(b.units) + (b.kind === 'fatwa' ? ' فتوى/وحدة' : ' فصلاً') + (b.vols > 1 ? ' في ' + ar(b.vols) + ' جزءاً' : '') + '<div class="muted">' + esc(b.edition) + '</div></td></tr>'; }).join('') +
       '<tr><td><a href="#/library/majmu">مجموع الفتاوى</a></td><td>شيخ الإسلام ابن تيمية</td><td>37 مجلداً</td></tr></table></section>' + '<section class="card"><h3>المراجع</h3><table class="tbl"><tr><th>المرجع</th><th>الوصف</th><th>الحالة</th></tr>' + L.refs.map(function (r) {
       var a = L.AVAIL[r.avail];
       return '<tr><td>' + (r.go ? '<a href="#/' + r.go + '">' + esc(r.t) + '</a>' : esc(r.t)) + '</td><td>' + esc(r.d) + (r.site ? ' <a href="' + r.site + '" target="_blank" rel="noopener">الموقع</a>' : '') + '</td><td><span class="av ' + a[1] + '">' + a[0] + '</span></td></tr>';

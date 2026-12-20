@@ -211,10 +211,11 @@
 
   // ---------------- كتب الفتاوى والكتب العلمية (OpenITI)
   // بلا نوع: كتب المكتبة دون حزم الخطب (لها قسمها «خطب العلماء»)
+  D.LIB_CATS = [['sharh', 'شروح كتب العقيدة والحديث', 'شروح العلماء لمتون العقيدة والحديث، كاملة بترقيم المطبوع.'], ['durus', 'الدروس والمحاضرات المفرغة من الصوت', 'دروس ألقاها المشايخ مسجّلة صوتياً، ونُشرت نصاً مكتوباً كاملاً (أغلبها بتفريغ موقع الشبكة الإسلامية)، ورقم الجزء فيها رقم الدرس.']];
   D.libBooks = function (kind) { return (D.manifest().libbooks || []).filter(function (b) { return kind ? b.kind === kind : b.kind !== 'khutab'; }); };
 
   // ---------------- خطب العلماء: حزمة لكل خطيب + فهرس عناوين جامع
-  D.KH_GROUPS = [['classic', 'من كتب الأئمة المتقدمين'], ['haram', 'أئمة الحرمين الشريفين'], ['senior', 'كبار العلماء والمشايخ'], ['other', 'خطباء ومشايخ آخرون'], ['misc', 'خطب متفرقة']];
+  D.KH_GROUPS = [['classic', 'من كتب الأئمة المتقدمين'], ['haram', 'أئمة الحرمين الشريفين'], ['senior', 'كبار العلماء والمشايخ'], ['other', 'خطباء ومشايخ آخرون'], ['misc', 'خطب متفرقة'], ['audio', 'خطب صوتية مفرّغة آلياً']];
   D.khutabBooks = function (group) { return D.libBooks('khutab').filter(function (b) { return !group || (b.group || 'other') === group; }); };
   D.khutabCount = function () { return D.khutabBooks().filter(function (b) { return b.group !== 'classic'; }).reduce(function (a, b) { return a + b.units; }, 0); };
   var khIdx = null;
@@ -311,7 +312,10 @@
   };
   // كتب ابن القيم في أعمال القلوب والسلوك (زاد المعاد أغلبه سيرة وفقه فيُستعمل في الدروس فقط)
   D.SCHOLAR_BOOKS = ['dawa', 'wabil', 'ibnbadis-tafsir', 'rajab-lataif', 'rajab-jami', 'rajab-qubur', 'rajab-takhwif', 'rajab-maghfira', 'rajab-kurba', 'dhahabi-kabair', 'nawawi-adhkar', 'nawawi-bustan', 'nawawi-tibyan', 'ibnkathir-nihaya', 'ibnkathir-fadail', 'hajar-khisal', 'hamad-tawba'];
-  D.LESSON_BOOKS = D.SCHOLAR_BOOKS.concat(['zad', 'nawawi-muslim', 'hajar-fath', 'rajab-fath', 'ibnkathir-qisas', 'afifi-tawhid', 'ghunayman-minhaj', 'dhahabi-uluww']);
+  D.LESSON_BOOKS = D.SCHOLAR_BOOKS.concat(['zad', 'nawawi-muslim', 'hajar-fath', 'rajab-fath', 'ibnkathir-qisas', 'afifi-tawhid', 'ghunayman-minhaj', 'dhahabi-uluww',
+    // شروح ودروس 1.6.0 (دون شرحي الزاد الكبيرين؛ يُبحث فيهما من صفحتيهما)
+    'sharh-tawhid-taysir', 'sharh-tawhid-fathmajid', 'sharh-tawhid-saadi', 'sharh-tawhid-duwaish', 'fawzan-usul', 'uthaymeen-wasitiyya', 'abbad-jibril', 'saadi-durra', 'badr-tadhkira',
+    'ibnabilizz-tahawiyya', 'uthaymeen-riyad', 'uthaymeen-arbain', 'binbaz-ifham', 'uthaymeen-bulugh', 'uthaymeen-muqaddima', 'jibrin-umda', 'humaid-durus', 'shuraim-durus', 'abbad-durus']);
   D.FATWA_BOOKS = ['lajna', 'binbaz-majmu', 'uthaymeen-majmu', 'uthaymeen-nur', 'uthaymeen-arkan', 'fawzan-majmu', 'mibrahim-fatawa', 'jibrin-fatawa', 'durar-saniyya'];
 
   // ---------------- مجموع الفتاوى
