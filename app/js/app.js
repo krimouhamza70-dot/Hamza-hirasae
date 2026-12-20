@@ -390,6 +390,7 @@
     var notes = [];
     function mark(h) {
       h = h.replace(/﴿([^﴾]*)﴾/g, '<span class="ayah-in">﴿$1﴾</span>');
+      h = h.replace(/〔([^〕]*)〕/g, '<span class="hd-ref">〔$1〕</span>');
       bad.forEach(function (b) { var e = esc(b); if (e && h.indexOf(e) >= 0) { notes.push('unv'); h = h.replace(e, '<span class="unv" title="لم تتطابق آلياً مع نص المصحف">' + e + '</span><sup class="unv-n">⚠</sup>'); } });
       fix.forEach(function (f) { var e = esc(f[0]); var k = h.indexOf(e); if (e && k >= 0) { var close = h.indexOf(']', k); if (close > 0) h = h.slice(0, close + 1) + ' <span class="fixref">[الصواب: ' + esc(f[1]) + ']</span>' + h.slice(close + 1); } });
       return h;
@@ -403,7 +404,7 @@
     if (x.asr) {
       var mins = Math.round((x.dur || 0) / 60);
       return '<h2 class="kh-title">' + esc(u.title) + '</h2><div class="lesson-meta">' + esc(who) + (mins ? ' – تسجيل صوتي ' + ar(mins) + ' دقيقة' : '') + '</div>' +
-        '<div class="kh-asr no-print">⚠ <b>مفرّغة آلياً من تسجيل صوتي</b>: الآيات طوبقت مع نص المصحف وكُتبت بنصه (' + ar(x.ayat || 0) + ' موضعاً)، أما بقية الكلام والأحاديث فكما فرّغها البرنامج، وقد يقع فيها خطأ في كلمة أو تحريف في اسم. راجع التسجيل قبل النقل أو الإلقاء.' +
+        '<div class="kh-asr no-print">⚠ <b>مفرّغة آلياً من تسجيل صوتي</b>: الآيات طوبقت مع نص المصحف وكُتبت بنصه (' + ar(x.ayat || 0) + ' موضعاً)، أما بقية الكلام والأحاديث فكما فرّغها البرنامج، وقد يقع فيها خطأ في كلمة أو تحريف في اسم. ' + (x.hadith ? 'والأحاديث التي عُرف موضعها في دواوين السنة أُشير بعدها إلى موضعها ودرجتها 〔…〕 (' + ar(x.hadith) + ' موضعاً). ' : '') + 'راجع التسجيل قبل النقل أو الإلقاء.' +
         (x.file ? ' <a href="' + esc(x.file) + '" target="_blank" rel="noopener">استمع إلى التسجيل</a>' : '') + '</div>' + t +
         '<div class="src">المصدر: تسجيل صوتي للشيخ منشور على archive.org' + (x.src ? ' – <a href="' + esc(x.src) + '" target="_blank" rel="noopener">صفحة المجموعة</a>' : '') + '. التفريغ آلي (Whisper)، بلا مراجعة بشرية.</div>';
     }

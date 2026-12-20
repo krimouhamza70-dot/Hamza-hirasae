@@ -12,7 +12,7 @@
  */
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const SRC = process.env.IMAM_ASR || '/home/user/ext/asr/out';
+const SRC = process.env.IMAM_ASR || path.join(ROOT, 'build/asr/out');
 const OUT = path.join(ROOT, 'app/data/books');
 const { norm } = require(path.join(ROOT, 'app/js/norm.js'));
 const store = {}; global.IMAM = { reg: (k, o) => { store[k] = o; } };
@@ -93,6 +93,49 @@ function ref(qi, qe) {
   return a[1] === b[1] ? (a[2] === b[2] ? `[${name}: ${a[2]}]` : `[${name}: ${a[2]}–${b[2]}]`) : `[${name}: ${a[2]} – ${Q.surahs[b[1] - 1].name}: ${b[2]}]`;
 }
 
+// ------------------------------------------------------------ الأحاديث: موضع الحديث في دواوين السنة (للإحالة فقط؛ لا يُغيَّر لفظ التفريغ)
+const HCOLS = ['bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah', 'malik', 'adab', 'qudsi'];
+const HW = [], HMETA = []; // HW: [norm, hadithIdx]
+for (const c of HCOLS) {
+  const st = {}; global.IMAM.reg = (k, o) => { st[k] = o; }; require(path.join(ROOT, 'app/data/hadith', c + '.js'));
+  const pk = st['hadith:' + c];
+  for (const it of pk.items) {
+    const hi = HMETA.length; HMETA.push([c, pk.meta.name, it[1], it[4], it[5]]);
+    for (const w of String(it[2]).split(/\s+/)) { const k = K(w); if (k) HW.push([k, hi]); }
+  }
+}
+global.IMAM.reg = (k, o) => { store[k] = o; };
+const HTRI = new Map();
+for (let i = 0; i + 2 < HW.length; i++) { if (HW[i][1] !== HW[i + 2][1]) continue; const t = HW[i][0] + ' ' + HW[i + 1][0] + ' ' + HW[i + 2][0]; let l = HTRI.get(t); if (!l) HTRI.set(t, l = []); if (l.length < 60) l.push(i); }
+const GR = { s: 'صحيح', h: 'حسن', d: 'ضعيف', i: '', u: '' };
+function findHadith(T, skip) {
+  const found = []; let t = 0;
+  while (t + 2 < T.length) {
+    if (skip[t]) { t++; continue; }
+    const c = HTRI.get(T[t] + ' ' + T[t + 1] + ' ' + T[t + 2]);
+    let best = null;
+    if (c) for (const q of c) {
+      let i = t, j = q, hit = 0, miss = 0, last = t; const hi = HW[q][1];
+      while (i < T.length && j < HW.length && HW[j][1] === hi && miss <= 2 && !skip[i]) {
+        if (sim(T[i], HW[j][0])) { hit++; miss = 0; i++; j++; last = i; continue; }
+        if (i + 1 < T.length && sim(T[i + 1], HW[j][0])) { i++; miss++; continue; }
+        if (j + 1 < HW.length && sim(T[i], HW[j + 1][0])) { j++; miss++; continue; }
+        i++; j++; miss++;
+      }
+      const rank = HCOLS.indexOf(HMETA[hi][0]);
+      if (!best || hit > best.hit || (hit === best.hit && rank < best.rank)) best = { ti: t, te: last, hit, hi, rank };
+    }
+    let rare = 0;
+    if (best) for (let k = best.ti; k + 2 < best.te; k++) { const l = HTRI.get(T[k] + ' ' + T[k + 1] + ' ' + T[k + 2]); if (l && l.length <= 4) rare++; }
+    if (best && best.hit >= 8 && rare >= 3 && best.hit >= 0.75 * (best.te - best.ti)) { found.push(best); t = best.te; } else t++;
+  }
+  return found;
+}
+function hadithNote(h) {
+  const m = HMETA[h.hi], g = (m[0] === 'bukhari' || m[0] === 'muslim') ? 'صحيح' : (m[4] || GR[m[3]] || '');
+  return '〔الحديث في: ' + m[1] + ' (' + m[2] + ')' + (g ? ' – ' + g : '') + '〕';
+}
+
 // ------------------------------------------------------------ تنظيف التفريغ
 function segments(segs) {
   const out = [];
@@ -118,19 +161,22 @@ function build(rec) {
     const a = segs[segOf[i - 1]], b = segs[segOf[i]];
     if (segOf[i] !== segOf[i - 1] && (b[0] - a[1] > 1.6 || BREAK.test(b[2]))) brk.add(i);
   }
-  const words = [];
+  const skip = new Array(T.length).fill(false); ay.forEach(a => { for (let k = a.ti; k < a.te; k++) skip[k] = true; });
+  const hd = findHadith(T, skip), hEnd = new Map(hd.map(h => [h.te - 1, h]));
+  const words = []; let nh = 0;
   for (let i = 0; i < toks.length;) {
     const m = ay.find(x => x.ti === i);
     if (m) {
       words.push({ w: '﴿' + QW.slice(m.qi, m.qe).map(x => x[3]).join(' ') + '﴾ ' + ref(m.qi, m.qe), brk: brk.has(i) });
       verified++; i = m.te; continue;
     }
-    words.push({ w: toks[i], brk: brk.has(i) && i > 0 }); i++;
+    const h = hEnd.get(i); if (h) nh++;
+    words.push({ w: toks[i] + (h ? ' ' + hadithNote(h) : ''), brk: brk.has(i) && i > 0 }); i++;
   }
   let text = '';
   for (const x of words) text += (x.brk ? '\n' : (text ? ' ' : '')) + x.w;
   text = text.replace(/\n{2,}/g, '\n').trim();
-  return { text, verified };
+  return { text, verified, hadith: nh };
 }
 
 function titleOf(rec, text) {
@@ -144,6 +190,27 @@ function titleOf(rec, text) {
   return n.replace(/^\((.*)\)$/, '﴿$1﴾');
 }
 
+// خطبة الجمعة تبدأ بالحمد وفيها «أما بعد»؛ ما سواها (دروس ومحاضرات في المجموعة نفسها) يُستبعد
+function isKhutba(r) {
+  const w = r.segs.map(s => s[2]).join(' ').split(/\s+/);
+  const ok = /الحمد لله|الحمد الله/.test(w.slice(0, 60).join(' ')) && /أما بعد|اما بعد/.test(w.slice(0, 400).join(' '));
+  if (!ok) { console.log('  ليست خطبة جمعة (تُستبعد):', r.k, r.name); return false; }
+  // جودة التفريغ: نسبة الكلمات المعروفة في مفردات الخطب المكتوبة (التسجيل الرديء يُنتج كلمات مشوّهة)
+  const ks = w.map(K).filter(Boolean), q = ks.filter(x => VOCAB().has(x)).length / ks.length;
+  if (q < 0.9) { console.log('  تفريغ رديء (' + Math.round(q * 100) + '% كلمات معروفة) يُستبعد:', r.k, r.name); return false; }
+  return true;
+}
+let _V;
+function VOCAB() {
+  if (_V) return _V;
+  _V = new Set(QW.map(x => x[0]));
+  for (const d of fs.readdirSync(OUT).filter(d => /^kh-[0-9a-f]{8}$|^kh-misc$/.test(d)))
+    for (const f of fs.readdirSync(path.join(OUT, d)).filter(f => /^\d+\.js$/.test(f))) {
+      const st = {}; global.IMAM.reg = (k, o) => { st[k] = o; }; require(path.join(OUT, d, f));
+      Object.values(st)[0].forEach(r => r[1].split(/\s+/).forEach(x => { const k = K(x); if (k) _V.add(k); }));
+    }
+  return _V;
+}
 // ------------------------------------------------------------ البناء
 const keys = fs.existsSync(SRC) ? fs.readdirSync(SRC).filter(k => WHO[k]) : [];
 const store2 = {};
@@ -153,11 +220,11 @@ man.libbooks = man.libbooks.filter(b => !/^kh-asr-/.test(b.id));
 let total = 0, totalAy = 0;
 for (const k of keys) {
   const recs = fs.readdirSync(path.join(SRC, k)).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(SRC, k, f), 'utf8')))
-    .filter(r => r.segs && r.segs.length > 20).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    .filter(r => r.segs && r.segs.length > 20).filter(isKhutba).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   if (!recs.length) continue;
   const rows = recs.map(r => {
     const b = build(r); totalAy += b.verified;
-    return [titleOf(r, b.text), b.text, 1, 0, 0, '', '', { who: WHO[k][0], asr: 1, src: r.src, file: r.file_url, dur: Math.round(r.dur), ayat: b.verified }];
+    return [titleOf(r, b.text), b.text, 1, 0, 0, '', '', { who: WHO[k][0], asr: 1, src: r.src, file: r.file_url, dur: Math.round(r.dur), ayat: b.verified, hadith: b.hadith }];
   });
   const id = 'kh-asr-' + k, size = w(path.join(OUT, id, '0.js'), 'book:' + id + ':0', rows);
   w(path.join(OUT, id, 'toc.js'), 'booktoc:' + id, rows.map((r, i) => [i, r[0], 1, 0]));

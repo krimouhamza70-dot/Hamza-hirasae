@@ -1,5 +1,5 @@
 import json,urllib.request,urllib.parse
-SRC=[('uthaymeen','124_20240804','محمد بن صالح بن عثيمين'),('fawzan','20200217_20200217_1156','صالح بن فوزان الفوزان'),('sudais','httpwww.archive.orgcreate_1','عبدالرحمن السديس'),('shuraim','ansarel7abib_404','سعود بن إبراهيم الشريم'),('binbaz','Khottab_ibn-Baz','عبد العزيز بن عبد الله بن باز')]
+SRC=[('uthaymeen','124_20240804','محمد بن صالح بن عثيمين'),('fawzan','20200217_20200217_1156','صالح بن فوزان الفوزان'),('sudais','httpwww.archive.orgcreate_1','عبدالرحمن السديس'),('shuraim','ansarel7abib_404','سعود بن إبراهيم الشريم')]
 lists=[]
 for key,ident,who in SRC:
     d=json.load(urllib.request.urlopen('https://archive.org/metadata/'+ident))

@@ -1,0 +1,1 @@
+IMAM.reg("booktoc:kh-asr-sudais",[[0,"أيها المسلمون اتقوا الله…",1,0]]);
