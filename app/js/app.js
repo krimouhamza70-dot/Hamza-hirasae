@@ -121,7 +121,7 @@
       '<form class="card kform">' +
       '<label>عنوان الخطبة<input name="t" required placeholder="مثال: التوبة والرجوع إلى الله" value="' + esc(params.t || '') + '"></label>' +
       '<div class="row"><label>مدة الإلقاء<select name="m"><option value="30">نحو ٣٠ دقيقة</option><option value="20">نحو ٢٠ دقيقة</option><option value="15">نحو ١٥ دقيقة</option><option value="10">نحو ١٠ دقائق</option></select></label>' +
-      '<label>الموضوع المعدّ<select name="topic"><option value="">تلقائي بحسب العنوان</option>' + Object.keys(D.CATS).map(function (k) { return '<optgroup label="' + esc(D.CATS[k]) + '">' + D.topics().filter(function (t) { return t.cat === k; }).map(function (t) { return '<option value="' + t.id + '">' + esc(t.title) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></label>' +
+      '<label>الموضوع المعدّ<select name="topic"><option value="">تلقائي بحسب العنوان</option><option value="_search">جمع آلي بالبحث في المكتبة (دون موضوع معدّ)</option>' + Object.keys(D.CATS).map(function (k) { return '<optgroup label="' + esc(D.CATS[k]) + '">' + D.topics().filter(function (t) { return t.cat === k; }).map(function (t) { return '<option value="' + t.id + '">' + esc(t.title) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></label>' +
       '<label>الوضع<select name="mode"><option value="local">محلي (دون إنترنت)</option><option value="ai"' + (aiOk ? '' : ' disabled') + '>ذكي (محرك ذكاء اصطناعي)' + (aiOk ? '' : ' – اضبطه في الإعدادات') + '</option></select></label></div>' +
       '<div class="row checks"><label><input type="checkbox" name="quotes" checked> أقوال العلماء الموثقة (اللجنة الدائمة، ابن باز، ابن عثيمين، الفوزان، ابن القيم)</label><label><input type="checkbox" name="ubooks" checked> الاستفادة من كتبي المستوردة</label><label><input type="checkbox" name="tafsir"> إدراج تفسير الآيات (عند الحاجة فقط)</label></div>' +
       '<div class="pts"></div>' +
@@ -131,13 +131,21 @@
     function refreshPoints() {
       var t = chosenTopic();
       var box = $('.pts', f);
-      if (!t) { box.innerHTML = '<p class="muted">سيُختار الموضوع الأقرب للعنوان، فإن لم يوجد جُمعت النصوص بالبحث في المكتبة.</p>'; return; }
-      box.innerHTML = '<div class="muted">الموضوع: <b>' + esc(t.title) + '</b> — العناصر:</div>' + t.points.map(function (p, i) { return '<label class="pt"><input type="checkbox" name="pt" value="' + i + '" checked> ' + esc(p.h) + '</label>'; }).join('');
+      if (!t) { box.innerHTML = f.topic.value === '_search' ? '<p class="muted">ستُجمع الآيات والأحاديث والفتاوى بالبحث في المكتبة بحسب العنوان.</p>' : '<p class="muted">لا يوجد موضوع معدّ لهذا العنوان، فستُجمع النصوص بالبحث في المكتبة.</p>'; return; }
+      box.innerHTML = (partial() ? '<div class="kh-asr kh-partial">⚠ لا يوجد موضوع معدّ يطابق العنوان «' + esc(f.t.value.trim()) + '» تماماً، وأقرب موضوع إليه: <b>' + esc(t.title) + '</b>. إن لم يناسبك فاختر من «الموضوع المعدّ» موضوعاً آخر، أو «جمع آلي بالبحث في المكتبة».</div>' : '') +
+        '<div class="muted">الموضوع: <b>' + esc(t.title) + '</b> — العناصر:</div>' + t.points.map(function (p, i) { return '<label class="pt"><input type="checkbox" name="pt" value="' + i + '" checked> ' + esc(p.h) + '</label>'; }).join('');
     }
     function chosenTopic() {
+      if (f.topic.value === '_search') return null;
       if (f.topic.value) return D.topic(f.topic.value);
       var m = D.matchTopics(f.t.value || '');
       return m.length ? m[0].t : null;
+    }
+    // العنوان أخص من أقرب موضوع معدّ (لا يغطي كل كلمات موضوع العنوان)
+    function partial() {
+      if (f.topic.value) return false;
+      var m = D.matchTopics(f.t.value || '');
+      return !!(m.length && m[0].cov < m[0].n);
     }
     f.t.addEventListener('input', refreshPoints); f.topic.addEventListener('change', refreshPoints); refreshPoints();
     f.addEventListener('submit', function (e) {
@@ -156,6 +164,7 @@
           onProgress: function (i, n, id) { progress('تحميل كتب أهل العلم: ' + D.libBook(id).short + ' (' + ar(i) + '/' + ar(n) + ')…'); } }).then(function (r) {
           done();
           var notice = 'الوضع المحلي: الخطبة مركّبة من نصوص موثقة مخزنة. الطول التقديري: ' + ar(r.words) + ' كلمة (نحو ' + ar(Math.max(1, r.minutes)) + ' دقيقة بإلقاء متأنٍّ).';
+          if (!topic.auto && partial()) notice += '<br><b>تنبيه:</b> لا يوجد موضوع معدّ يطابق العنوان تماماً، فبُنيت الخطبة على أقرب موضوع: «' + esc(topic.title) + '». إن لم يناسب فاختر موضوعاً آخر أو «جمع آلي بالبحث في المكتبة».';
           if (topic.auto) notice += '<br><b>تنبيه:</b> لا يوجد موضوع معدّ بهذا العنوان، فجُمعت الآيات والأحاديث والفتاوى آلياً بالبحث؛ النصوص صحيحة المصدر لكن راجع مناسبتها للموضوع قبل الإلقاء.';
           if (r.scholars && r.scholars.length) notice += '<br>أقوال العلماء المدرجة: ' + r.scholars.map(esc).join('، ') + ' – كلها منقولة بنصها مع الجزء والصفحة أو الرابط؛ اختيرت آلياً بمطابقة عناوين الفتاوى لعناصر الخطبة، فراجع مناسبتها.';
           if (r.short) notice += '<br>الخطبة أقصر من المدة المطلوبة؛ يمكنك إضافة كلامك بزر «تعديل»، أو إدراج تفسير الآيات.';
