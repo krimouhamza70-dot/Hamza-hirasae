@@ -6,7 +6,7 @@ const APP = path.resolve(__dirname, '../app'), BASE = 'https://appassets.android
 const MIME = { html: 'text/html', js: 'application/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2', pdf: 'application/pdf' };
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ ...devices['Pixel 7'], userAgent: devices['Pixel 7'].userAgent + ' AlImamAndroid/1.6.0' });
+  const ctx = await b.newContext({ ...devices['Pixel 7'], userAgent: devices['Pixel 7'].userAgent + ' AlImamAndroid/1.6.1' });
   await ctx.route('**/*', r => {
     const u = new URL(r.request().url());
     if (u.host !== 'appassets.androidplatform.net') return r.abort();
@@ -17,7 +17,7 @@ const MIME = { html: 'text/html', js: 'application/javascript', css: 'text/css',
   await ctx.addInitScript(() => {
     window.__calls = [];
     window.AlImamAndroid = {
-      version: () => '1.6.0',
+      version: () => '1.6.1',
       print: (t, h) => window.__calls.push(['print', t, h.length, /<base href="https:\/\/appassets/.test(h)]),
       save: (n, m, b64) => window.__calls.push(['save', n, m, decodeURIComponent(escape(atob(b64))).slice(0, 40)]),
       openUrl: u => window.__calls.push(['open', u]),

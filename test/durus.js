@@ -37,6 +37,11 @@ const URL = 'file://' + path.resolve(__dirname, '../app/index.html');
     await go('khutab'); await p.waitForTimeout(800);
     ok(/خطب صوتية مفرّغة آلياً/.test(await p.textContent('main')), 'مجموعة الخطب الصوتية في قسم خطب العلماء');
   } else console.log('  – لا خطب صوتية مبنية بعد');
+  // مطابقة العنوان بالموضوع: الكلمات العامة («خطر») لا تكفي وحدها
+  const mt = await p.evaluate(() => ['خطر الزنا', 'خطر المخدرات', 'خطر الغيبة'].map(t => (IMAM.db.matchTopics(t)[0] || { t: { id: '-' } }).t.id));
+  ok(mt[0] === 'zina' && mt[1] === '-' && mt[2] === 'lisan', 'مطابقة الموضوع: خطر الزنا ← zina، خطر المخدرات ← بحث، خطر الغيبة ← lisan (' + mt.join('، ') + ')');
+  const st = await p.evaluate(async () => { const x = await IMAM.gen.searchTopic('خطر الخمر'); return x.points.map(p => p.ayat.map(a => a.texts.join(' ')).concat(p.hadith.map(h => h.text)).join(' ')).join(' '); });
+  ok(/الْخَمْرِ|الْخَمْرُ|الخمر/.test(st) && !/خطر على قلب/.test(st.replace(/[\u064B-\u0652]/g, '')), 'البحث الآلي يبحث بموضوع العنوان («الخمر») لا بكلمة «خطر»');
   ok(errs.length === 0, 'لا أخطاء JavaScript' + (errs.length ? ': ' + errs.join(' | ') : ''));
   console.log(`النتيجة: ${pass} ناجح، ${fail} فاشل`); await b.close(); process.exit(fail ? 1 : 0);
 })();

@@ -340,20 +340,36 @@
   D.volName = function (v) { return v === '00_muqaddimah' ? 'المقدمة' : v === '03_supplement' ? 'ملحق المجلد ٣' : 'المجلد ' + IMAM.ar(parseInt(v, 10)); };
 
   // ---------------- مطابقة عنوان بموضوع من قاعدة المعرفة
+  // كلمات عامة تتكرر في العناوين ولا تدل على الموضوع وحدها («خطر الزنا» ليس «خطر الغيبة»)
+  var GENERIC = new Set('خطر خطوره اخطار اهميه احكام حكم اداب ادب فضل فضائل منزله مكانه حقوق حق وجوب فوائد ثمرات ثمره عقوبه عقوبات تحذير التحذير الحث حث اسباب علاج اثار اثر اثره بيان معني حقيقه دروس عبر وسائل طرق كيفيه ضوابط شروط صور انواع اقسام مفهوم الاسلام المسلم المسلمين حياه المجتمع الامه واجب اهم'.split(' ').map(function (w) { return stem(norm(w)); }));
+  var isGeneric = function (w) { return GENERIC.has(w) || GENERIC.has(stem(w)); };
+  // العنوان بعد حذف الكلمات العامة (للبحث الآلي): «خطر الزنا» ← «الزنا»
+  D.subject = function (title) {
+    var ws = String(title || '').split(/\s+/).filter(function (w) { var n = norm(w); return n && !STOP.has(n) && !isGeneric(stem(n)); });
+    return ws.length ? ws.join(' ') : title;
+  };
+  // هل يحتوي النص الكلمةَ نفسها (لا جزءاً من كلمة أخرى: «الزنا» لا تطابق «الزناد»)
+  D.hasWords = function (text, q) {
+    var terms = D.terms(q); if (!terms.length) return true;
+    var toks = {}; norm(text).split(' ').forEach(function (w) { toks[stem(w)] = 1; toks[w] = 1; });
+    return terms.every(function (t) { return toks[t] || toks[t.replace(/ي$/, 'ا')] || toks[t.replace(/ا$/, 'ي')]; });
+  };
   D.matchTopics = function (title) {
     var terms = D.terms(title);
     var nt = norm(title);
     var out = [];
     D.topics().forEach(function (t) {
-      var sc = 0;
+      var sc = 0, real = 0;
       var nTitle = norm(t.title);
-      if (nTitle === nt) sc += 100;
+      if (nTitle === nt) { sc += 100; real++; }
       terms.forEach(function (w) {
+        var s0 = sc;
         if (nTitle.indexOf(w) >= 0) sc += 12;
         (t.kw || []).forEach(function (k) { var nk = norm(k); if (nk === w || stem(k) === w) sc += 10; else if (nk.indexOf(w) >= 0 && w.length > 2) sc += 4; });
+        if (sc > s0 && !isGeneric(w)) real++;
       });
-      (t.kw || []).forEach(function (k) { if (nt.indexOf(norm(k)) >= 0 && norm(k).length > 3) sc += 8; });
-      if (sc) out.push({ t: t, sc: sc });
+      (t.kw || []).forEach(function (k) { var nk = norm(k); if (nt.indexOf(nk) >= 0 && nk.length > 3 && !isGeneric(nk)) { sc += 8; real++; } });
+      if (sc && real) out.push({ t: t, sc: sc });
     });
     out.sort(function (a, b) { return b.sc - a.sc; });
     return out;
