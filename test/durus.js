@@ -40,7 +40,7 @@ const URL = 'file://' + path.resolve(__dirname, '../app/index.html');
   // مطابقة العنوان بالموضوع: الكلمات العامة («خطر») لا تكفي وحدها
   const mt = await p.evaluate(() => ['خطر الزنا', 'خطر التدخين', 'خطر الغيبة'].map(t => (IMAM.db.matchTopics(t)[0] || { t: { id: '-' } }).t.id));
   ok(mt[0] === 'zina' && mt[1] === '-' && mt[2] === 'lisan', 'مطابقة الموضوع: خطر الزنا ← zina، خطر التدخين ← بحث، خطر الغيبة ← lisan (' + mt.join('، ') + ')');
-  const pairs = { 'النفاق': 'nifaq', 'يوم القيامة': 'qiyama', 'آخر الزمان': 'fitan', 'ذكر الله': 'dhikr', 'التوكل على الله': 'tawakkul', 'صيام عاشوراء': 'ashura', 'الغش في الامتحانات': 'ghish', 'زكاة الفطر': 'eid-fitr', 'خطر المخدرات': 'khamr', 'حرمة الدماء': 'dima', 'غلاء المهور': 'zawaj', 'بر الوالدين': 'birr' };
+  const pairs = { 'النفاق': 'nifaq', 'يوم القيامة': 'qiyama', 'آخر الزمان': 'fitan', 'ذكر الله': 'dhikr', 'التوكل على الله': 'tawakkul', 'صيام عاشوراء': 'ashura', 'الغش في الامتحانات': 'ghish', 'زكاة الفطر': 'eid-fitr', 'خطر المخدرات': 'khamr', 'حرمة الدماء': 'dima', 'غلاء المهور': 'zawaj', 'بر الوالدين': 'birr', 'حقوق المرأة': 'mara', 'الطلاق': 'talaq', 'الإسراء والمعراج': 'isra' };
   const got = await p.evaluate(pairs => Object.keys(pairs).map(t => [t, (IMAM.db.matchTopics(t)[0] || { t: { id: '-' } }).t.id]), pairs);
   const wrong = got.filter(([t, id]) => pairs[t] !== id);
   ok(wrong.length === 0, 'مطابقة ' + got.length + ' عنواناً شائعاً بمواضيعها (كلمات كاملة لا أجزاء كلمات)' + (wrong.length ? ': ' + wrong.map(x => x.join('←')).join('، ') : ''));
