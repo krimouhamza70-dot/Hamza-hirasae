@@ -261,11 +261,12 @@
 
   // ---------------- خطبة مجمعة بالبحث (لا يوجد موضوع معد)
   G.searchTopic = function (title, onProgress) {
-    var ayat = D.searchQuran(title, 6).map(function (r) { return G.ayahFromDB(r.s, r.a); });
+    var q = D.subject(title); // يُبحث بموضوع العنوان دون الكلمات العامة (خطر، فضل، أحكام…)
+    var ayat = D.searchQuran(q, 30).filter(function (r) { return D.hasWords(D.ayah(r.s, r.a), q); }).slice(0, 6).map(function (r) { return G.ayahFromDB(r.s, r.a); });
     return D.loadAllHadith(['bukhari', 'muslim', 'riyad', 'tirmidhi', 'abudawud'], onProgress).then(function () {
-      var hs = D.searchHadith(title, { limit: 40 }).map(function (r) { return D.hadithItem(r.c, r.idx); }).filter(function (h) { return D.isStrong(h) && h.text.length < 1500; }).slice(0, 5);
+      var hs = D.searchHadith(q, { limit: 200 }).map(function (r) { return D.hadithItem(r.c, r.idx); }).filter(function (h) { return D.isStrong(h) && h.text.length < 1500 && D.hasWords(h.text, q); }).slice(0, 5);
       return D.loadFatwas().then(function () {
-        var fs = D.searchFatwas(title, { limit: 2 }).map(function (r) {
+        var fs = D.searchFatwas(q, { limit: 20 }).filter(function (r) { return D.hasWords(r.f.title, q); }).slice(0, 2).map(function (r) {
           var a = D.stripFatwaIntro(r.f.a);
           return { kind: 'fatwa', scholar: 'الشيخ عبد العزيز بن باز رحمه الله', id: r.f.id, title: r.f.title, series: r.f.series, link: r.f.link, text: D.excerpt(a, 500), partial: a.length > 500 };
         });

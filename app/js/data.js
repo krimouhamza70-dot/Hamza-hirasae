@@ -211,10 +211,11 @@
 
   // ---------------- كتب الفتاوى والكتب العلمية (OpenITI)
   // بلا نوع: كتب المكتبة دون حزم الخطب (لها قسمها «خطب العلماء»)
+  D.LIB_CATS = [['sharh', 'شروح كتب العقيدة والحديث', 'شروح العلماء لمتون العقيدة والحديث، كاملة بترقيم المطبوع.'], ['durus', 'الدروس والمحاضرات المفرغة من الصوت', 'دروس ألقاها المشايخ مسجّلة صوتياً، ونُشرت نصاً مكتوباً كاملاً (أغلبها بتفريغ موقع الشبكة الإسلامية)، ورقم الجزء فيها رقم الدرس.']];
   D.libBooks = function (kind) { return (D.manifest().libbooks || []).filter(function (b) { return kind ? b.kind === kind : b.kind !== 'khutab'; }); };
 
   // ---------------- خطب العلماء: حزمة لكل خطيب + فهرس عناوين جامع
-  D.KH_GROUPS = [['classic', 'من كتب الأئمة المتقدمين'], ['haram', 'أئمة الحرمين الشريفين'], ['senior', 'كبار العلماء والمشايخ'], ['other', 'خطباء ومشايخ آخرون'], ['misc', 'خطب متفرقة']];
+  D.KH_GROUPS = [['classic', 'من كتب الأئمة المتقدمين'], ['haram', 'أئمة الحرمين الشريفين'], ['senior', 'كبار العلماء والمشايخ'], ['other', 'خطباء ومشايخ آخرون'], ['misc', 'خطب متفرقة'], ['audio', 'خطب صوتية مفرّغة آلياً']];
   D.khutabBooks = function (group) { return D.libBooks('khutab').filter(function (b) { return !group || (b.group || 'other') === group; }); };
   D.khutabCount = function () { return D.khutabBooks().filter(function (b) { return b.group !== 'classic'; }).reduce(function (a, b) { return a + b.units; }, 0); };
   var khIdx = null;
@@ -311,7 +312,10 @@
   };
   // كتب ابن القيم في أعمال القلوب والسلوك (زاد المعاد أغلبه سيرة وفقه فيُستعمل في الدروس فقط)
   D.SCHOLAR_BOOKS = ['dawa', 'wabil', 'ibnbadis-tafsir', 'rajab-lataif', 'rajab-jami', 'rajab-qubur', 'rajab-takhwif', 'rajab-maghfira', 'rajab-kurba', 'dhahabi-kabair', 'nawawi-adhkar', 'nawawi-bustan', 'nawawi-tibyan', 'ibnkathir-nihaya', 'ibnkathir-fadail', 'hajar-khisal', 'hamad-tawba'];
-  D.LESSON_BOOKS = D.SCHOLAR_BOOKS.concat(['zad', 'nawawi-muslim', 'hajar-fath', 'rajab-fath', 'ibnkathir-qisas', 'afifi-tawhid', 'ghunayman-minhaj', 'dhahabi-uluww']);
+  D.LESSON_BOOKS = D.SCHOLAR_BOOKS.concat(['zad', 'nawawi-muslim', 'hajar-fath', 'rajab-fath', 'ibnkathir-qisas', 'afifi-tawhid', 'ghunayman-minhaj', 'dhahabi-uluww',
+    // شروح ودروس 1.6.0 (دون شرحي الزاد الكبيرين؛ يُبحث فيهما من صفحتيهما)
+    'sharh-tawhid-taysir', 'sharh-tawhid-fathmajid', 'sharh-tawhid-saadi', 'sharh-tawhid-duwaish', 'fawzan-usul', 'uthaymeen-wasitiyya', 'abbad-jibril', 'saadi-durra', 'badr-tadhkira',
+    'ibnabilizz-tahawiyya', 'uthaymeen-riyad', 'uthaymeen-arbain', 'binbaz-ifham', 'uthaymeen-bulugh', 'uthaymeen-muqaddima', 'jibrin-umda', 'humaid-durus', 'shuraim-durus', 'abbad-durus']);
   D.FATWA_BOOKS = ['lajna', 'binbaz-majmu', 'uthaymeen-majmu', 'uthaymeen-nur', 'uthaymeen-arkan', 'fawzan-majmu', 'mibrahim-fatawa', 'jibrin-fatawa', 'durar-saniyya'];
 
   // ---------------- مجموع الفتاوى
@@ -336,20 +340,49 @@
   D.volName = function (v) { return v === '00_muqaddimah' ? 'المقدمة' : v === '03_supplement' ? 'ملحق المجلد ٣' : 'المجلد ' + IMAM.ar(parseInt(v, 10)); };
 
   // ---------------- مطابقة عنوان بموضوع من قاعدة المعرفة
+  // كلمات عامة تتكرر في العناوين ولا تدل على الموضوع وحدها («خطر الزنا» ليس «خطر الغيبة»)
+  var GENERIC = new Set('خطر خطوره اخطار اهميه احكام حكم اداب ادب فضل فضائل منزله مكانه حقوق حق وجوب فوائد ثمرات ثمره عقوبه عقوبات تحذير التحذير الحث حث اسباب علاج اثار اثر اثره بيان معني حقيقه دروس عبر وسائل طرق كيفيه ضوابط شروط صور انواع اقسام مفهوم الاسلام المسلم المسلمين حياه المجتمع الامه واجب اهم الله يوم ايام شهر عظيم عظمه كبير خطبه درس كلمه موعظه ذكري حب'.split(' ').map(function (w) { return stem(norm(w)); }));
+  var isGeneric = function (w) { return GENERIC.has(w) || GENERIC.has(stem(w)); };
+  // العنوان بعد حذف الكلمات العامة (للبحث الآلي): «خطر الزنا» ← «الزنا»
+  D.subject = function (title) {
+    var ws = String(title || '').split(/\s+/).filter(function (w) { var n = norm(w); return n && !STOP.has(n) && !isGeneric(stem(n)); });
+    return ws.length ? ws.join(' ') : title;
+  };
+  // هل يحتوي النص الكلمةَ نفسها (لا جزءاً من كلمة أخرى: «الزنا» لا تطابق «الزناد»)
+  D.hasWords = function (text, q) {
+    var terms = D.terms(q); if (!terms.length) return true;
+    var toks = {}; norm(text).split(' ').forEach(function (w) { toks[stem(w)] = 1; toks[w] = 1; });
+    return terms.every(function (t) { return toks[t] || toks[t.replace(/ي$/, 'ا')] || toks[t.replace(/ا$/, 'ي')]; });
+  };
+  // مطابقة بالكلمة كاملة (لا جزء كلمة: «النفاق» ليست «الإنفاق»، و«آخر» ليست «الأواخر»)
+  var same = function (a, b) { return a === b || a.replace(/ي$/, 'ا') === b.replace(/ي$/, 'ا'); };
+  var hasTok = function (arr, w) { for (var i = 0; i < arr.length; i++) if (same(arr[i], w)) return true; return false; };
+  var topicIdx = null;
+  function idxTopics() {
+    if (topicIdx) return topicIdx;
+    topicIdx = D.topics().map(function (t) {
+      return { t: t, nTitle: norm(t.title), title: D.terms(t.title), kw: (t.kw || []).map(function (k) { return D.terms(k); }).filter(function (k) { return k.length; }) };
+    });
+    return topicIdx;
+  }
   D.matchTopics = function (title) {
-    var terms = D.terms(title);
-    var nt = norm(title);
-    var out = [];
-    D.topics().forEach(function (t) {
-      var sc = 0;
-      var nTitle = norm(t.title);
-      if (nTitle === nt) sc += 100;
-      terms.forEach(function (w) {
-        if (nTitle.indexOf(w) >= 0) sc += 12;
-        (t.kw || []).forEach(function (k) { var nk = norm(k); if (nk === w || stem(k) === w) sc += 10; else if (nk.indexOf(w) >= 0 && w.length > 2) sc += 4; });
+    var terms = D.terms(title), nt = norm(title), out = [];
+    var tw = function (x, w) { // درجة الكلمة في الموضوع: العنوان + أقوى كلمة مفتاحية (لا تُجمع المكررات)
+      var k = 0; x.kw.forEach(function (kk) { k = Math.max(k, kk.length === 1 && same(kk[0], w) ? 10 : hasTok(kk, w) ? 4 : 0); });
+      return (hasTok(x.title, w) ? 12 : 0) + k;
+    };
+    // الكلمة النادرة (تخص موضوعاً واحداً) أدل من الكلمة المشتركة بين مواضيع كثيرة
+    var df = terms.map(function (w) { return idxTopics().filter(function (x) { return tw(x, w) >= 10; }).length; });
+    idxTopics().forEach(function (x) {
+      var sc = 0, real = 0;
+      if (x.nTitle === nt) { sc += 100; real += 100; }
+      terms.forEach(function (w, i) {
+        var r = tw(x, w), s = r * (df[i] <= 1 ? 1 : 3 / (df[i] + 2));
+        sc += s; if (!isGeneric(w)) real += r;
       });
-      (t.kw || []).forEach(function (k) { if (nt.indexOf(norm(k)) >= 0 && norm(k).length > 3) sc += 8; });
-      if (sc) out.push({ t: t, sc: sc });
+      // عبارة مفتاحية من كلمتين فأكثر وردت كاملة في العنوان
+      x.kw.forEach(function (k) { if (k.length > 1 && k.every(function (w) { return hasTok(terms, w); }) && k.some(function (w) { return !isGeneric(w); })) { sc += 8; real += 8; } });
+      if (real >= 10) out.push({ t: x.t, sc: sc });
     });
     out.sort(function (a, b) { return b.sc - a.sc; });
     return out;

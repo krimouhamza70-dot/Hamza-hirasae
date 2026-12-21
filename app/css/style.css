@@ -162,6 +162,8 @@ mark{background:#fff0b8;color:inherit;padding:0 1px;border-radius:2px}
 .doc .unv{background:#fdecea;border-bottom:1px dashed var(--red)}
 .doc .unv-n{color:var(--red);font-size:.7em}
 .doc .fixref{color:var(--blue);font-size:.85em;white-space:nowrap}
+.doc .hd-ref{color:var(--blue);font-size:.8em;white-space:nowrap}
+.kh-asr{background:#fff7e6;border:1px solid #eadfbd;border-radius:8px;padding:8px 12px;margin:.6em 0;font-size:.9em;color:#5b4a1c}
 .doc .kh-elems{background:var(--green3);border-radius:8px;padding:8px 12px;margin:.6em 0;font-size:.9em}
 @media print{.doc .unv{background:none}.doc .unv-n,.doc .fixref{color:#000}}
 @media (max-width:860px){
