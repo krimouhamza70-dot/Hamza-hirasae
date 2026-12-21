@@ -1,1 +1,1 @@
-IMAM.reg("booktoc:kh-asr-uthaymeen",[[0,"ذِكر الله تعالى",1,0]]);
+IMAM.reg("booktoc:kh-asr-uthaymeen",[[0,"ذِكر الله تعالى",1,0],[1,"شهر ذِي الحِجة",1,0]]);

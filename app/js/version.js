@@ -1,1 +1,1 @@
-window.IMAM_VERSION = "1.6.2";
+window.IMAM_VERSION = "1.6.3";

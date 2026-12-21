@@ -93,7 +93,7 @@ function ok(c, msg) { if (c) { pass++; console.log('  ✔', msg); } else { failN
   ok(rel.onTopic >= rel.n - rel.fromTopic - 1, 'النقول المختارة آلياً كلها من صميم الموضوع (' + rel.onTopic + '/' + rel.n + ')');
 
   console.log('4) خطبة بعنوان غير معد مسبقاً (جمع آلي)');
-  await go('khutba?t=' + encodeURIComponent('أحكام الطلاق')); await p.reload(); await p.waitForTimeout(500);
+  await go('khutba?t=' + encodeURIComponent('أحكام الميراث')); await p.reload(); await p.waitForTimeout(500);
   await p.click('form.kform button.primary'); await idle();
   await p.waitForSelector('.doc', { timeout: 60000 });
   const auto = await p.evaluate(() => ({ n: document.querySelector('.notice').innerText, h: document.querySelectorAll('.doc .hadith .badge.g-d').length, a: document.querySelectorAll('.doc .ayah').length, hd: document.querySelectorAll('.doc .hadith').length }));
