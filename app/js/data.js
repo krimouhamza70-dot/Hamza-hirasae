@@ -341,7 +341,7 @@
 
   // ---------------- مطابقة عنوان بموضوع من قاعدة المعرفة
   // كلمات عامة تتكرر في العناوين ولا تدل على الموضوع وحدها («خطر الزنا» ليس «خطر الغيبة»)
-  var GENERIC = new Set('خطر خطوره اخطار اهميه احكام حكم اداب ادب فضل فضائل منزله مكانه حقوق حق وجوب فوائد ثمرات ثمره عقوبه عقوبات تحذير التحذير الحث حث اسباب علاج اثار اثر اثره بيان معني حقيقه دروس عبر وسائل طرق كيفيه ضوابط شروط صور انواع اقسام مفهوم الاسلام المسلم المسلمين حياه المجتمع الامه واجب اهم الله يوم ايام شهر عظيم عظمه كبير خطبه درس كلمه موعظه ذكري حب'.split(' ').map(function (w) { return stem(norm(w)); }));
+  var GENERIC = new Set('خطر خطوره اخطار اهميه احكام حكم اداب ادب فضل فضائل منزله مكانه حقوق حق وجوب فوائد ثمرات ثمره عقوبه عقوبات تحذير التحذير الحث حث اسباب علاج اثار اثر اثره بيان معني حقيقه دروس عبر وسائل طرق كيفيه ضوابط شروط صور انواع اقسام مفهوم الاسلام المسلم المسلمين حياه المجتمع الامه واجب اهم الله يوم ايام شهر عظيم عظمه كبير خطبه درس كلمه موعظه ذكري حب استعداد الاستعداد استقبال وداع وقفات وقفه تاملات نصايح نصيحه توجيهات رسايل رساله'.split(' ').map(function (w) { return stem(norm(w)); }));
   var isGeneric = function (w) { return GENERIC.has(w) || GENERIC.has(stem(w)); };
   // العنوان بعد حذف الكلمات العامة (للبحث الآلي): «خطر الزنا» ← «الزنا»
   D.subject = function (title) {
@@ -355,13 +355,22 @@
     return terms.every(function (t) { return toks[t] || toks[t.replace(/ي$/, 'ا')] || toks[t.replace(/ا$/, 'ي')]; });
   };
   // مطابقة بالكلمة كاملة (لا جزء كلمة: «النفاق» ليست «الإنفاق»، و«آخر» ليست «الأواخر»)
-  var same = function (a, b) { return a === b || a.replace(/ي$/, 'ا') === b.replace(/ي$/, 'ا'); };
+  // حرف جر أو عطف ملتصق بلا «ال»: «لرمضان» = «رمضان»، «وصبر» = «صبر»
+  var bare = function (w) { return w.length > 4 ? w.replace(/^[وفبلك]/, '') : w; };
+  var same = function (a, b) { a = a.replace(/ي$/, 'ا'); b = b.replace(/ي$/, 'ا'); return a === b || bare(a) === b || a === bare(b); };
   var hasTok = function (arr, w) { for (var i = 0; i < arr.length; i++) if (same(arr[i], w)) return true; return false; };
+  // تسلسل كلمات العبارة كما هي (بلا حذف حروف المعاني) للمطابقة المتتابعة
+  var seqOf = function (q) { return norm(q).split(' ').filter(Boolean).map(stem); };
+  var inSeq = function (hay, k) {
+    for (var i = 0; i + k.length <= hay.length; i++) { var ok = true; for (var j = 0; j < k.length && ok; j++) ok = same(hay[i + j], k[j]); if (ok) return true; }
+    return false;
+  };
   var topicIdx = null;
   function idxTopics() {
     if (topicIdx) return topicIdx;
     topicIdx = D.topics().map(function (t) {
-      return { t: t, nTitle: norm(t.title), title: D.terms(t.title), kw: (t.kw || []).map(function (k) { return D.terms(k); }).filter(function (k) { return k.length; }) };
+      return { t: t, nTitle: norm(t.title), title: D.terms(t.title), kw: (t.kw || []).map(function (k) { return D.terms(k); }).filter(function (k) { return k.length; }),
+        seq: (t.kw || []).map(seqOf).filter(function (k) { return k.length > 1; }) };
     });
     return topicIdx;
   }
@@ -373,18 +382,24 @@
     };
     // الكلمة النادرة (تخص موضوعاً واحداً) أدل من الكلمة المشتركة بين مواضيع كثيرة
     var df = terms.map(function (w) { return idxTopics().filter(function (x) { return tw(x, w) >= 10; }).length; });
+    var subj = terms.filter(function (w) { return !isGeneric(w); });
+    // الكلمة مغطاة بعبارة مفتاحية وردت كلها في العنوان (لا بورودها ضمن عبارة لا صلة لها بالعنوان)
+    var tseq = seqOf(title);
+    var kwPhrase = function (x, w) { return x.seq.some(function (k) { return hasTok(k, w) && inSeq(tseq, k); }); };
     idxTopics().forEach(function (x) {
-      var sc = 0, real = 0;
+      var sc = 0, real = 0, cov = 0;
       if (x.nTitle === nt) { sc += 100; real += 100; }
       terms.forEach(function (w, i) {
         var r = tw(x, w), s = r * (df[i] <= 1 ? 1 : 3 / (df[i] + 2));
-        sc += s; if (!isGeneric(w)) real += r;
+        sc += s; if (!isGeneric(w)) { real += r; if (r >= 10 || kwPhrase(x, w)) cov++; }
       });
       // عبارة مفتاحية من كلمتين فأكثر وردت كاملة في العنوان
-      x.kw.forEach(function (k) { if (k.length > 1 && k.every(function (w) { return hasTok(terms, w); }) && k.some(function (w) { return !isGeneric(w); })) { sc += 8; real += 8; } });
-      if (real >= 10) out.push({ t: x.t, sc: sc });
+      x.seq.forEach(function (k) { if (inSeq(tseq, k) && k.some(function (w) { return !isGeneric(w) && !STOP.has(w); })) { sc += 8; real += 8; } });
+      // cov: كم كلمة من موضوع العنوان يغطيها هذا الموضوع؛ n: عدد كلمات موضوع العنوان
+      if (real >= 10) out.push({ t: x.t, sc: sc, cov: x.nTitle === nt ? subj.length : cov, n: subj.length });
     });
-    out.sort(function (a, b) { return b.sc - a.sc; });
+    // الموضوع الذي يغطي كلمات العنوان كلها أولى من موضوع يطابق بعضها بقوة («بدع شهر رجب» ← رجب لا البدع عامة)
+    out.sort(function (a, b) { return (b.cov - a.cov) || (b.sc - a.sc); });
     return out;
   };
 })();
