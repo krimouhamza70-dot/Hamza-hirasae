@@ -341,7 +341,7 @@
 
   // ---------------- مطابقة عنوان بموضوع من قاعدة المعرفة
   // كلمات عامة تتكرر في العناوين ولا تدل على الموضوع وحدها («خطر الزنا» ليس «خطر الغيبة»)
-  var GENERIC = new Set('خطر خطوره اخطار اهميه احكام حكم اداب ادب فضل فضائل منزله مكانه حقوق حق وجوب فوائد ثمرات ثمره عقوبه عقوبات تحذير التحذير الحث حث اسباب علاج اثار اثر اثره بيان معني حقيقه دروس عبر وسائل طرق كيفيه ضوابط شروط صور انواع اقسام مفهوم الاسلام المسلم المسلمين حياه المجتمع الامه واجب اهم'.split(' ').map(function (w) { return stem(norm(w)); }));
+  var GENERIC = new Set('خطر خطوره اخطار اهميه احكام حكم اداب ادب فضل فضائل منزله مكانه حقوق حق وجوب فوائد ثمرات ثمره عقوبه عقوبات تحذير التحذير الحث حث اسباب علاج اثار اثر اثره بيان معني حقيقه دروس عبر وسائل طرق كيفيه ضوابط شروط صور انواع اقسام مفهوم الاسلام المسلم المسلمين حياه المجتمع الامه واجب اهم الله يوم ايام شهر عظيم عظمه كبير خطبه درس كلمه موعظه ذكري حب'.split(' ').map(function (w) { return stem(norm(w)); }));
   var isGeneric = function (w) { return GENERIC.has(w) || GENERIC.has(stem(w)); };
   // العنوان بعد حذف الكلمات العامة (للبحث الآلي): «خطر الزنا» ← «الزنا»
   D.subject = function (title) {
@@ -354,22 +354,35 @@
     var toks = {}; norm(text).split(' ').forEach(function (w) { toks[stem(w)] = 1; toks[w] = 1; });
     return terms.every(function (t) { return toks[t] || toks[t.replace(/ي$/, 'ا')] || toks[t.replace(/ا$/, 'ي')]; });
   };
+  // مطابقة بالكلمة كاملة (لا جزء كلمة: «النفاق» ليست «الإنفاق»، و«آخر» ليست «الأواخر»)
+  var same = function (a, b) { return a === b || a.replace(/ي$/, 'ا') === b.replace(/ي$/, 'ا'); };
+  var hasTok = function (arr, w) { for (var i = 0; i < arr.length; i++) if (same(arr[i], w)) return true; return false; };
+  var topicIdx = null;
+  function idxTopics() {
+    if (topicIdx) return topicIdx;
+    topicIdx = D.topics().map(function (t) {
+      return { t: t, nTitle: norm(t.title), title: D.terms(t.title), kw: (t.kw || []).map(function (k) { return D.terms(k); }).filter(function (k) { return k.length; }) };
+    });
+    return topicIdx;
+  }
   D.matchTopics = function (title) {
-    var terms = D.terms(title);
-    var nt = norm(title);
-    var out = [];
-    D.topics().forEach(function (t) {
+    var terms = D.terms(title), nt = norm(title), out = [];
+    var tw = function (x, w) { // درجة الكلمة في الموضوع: العنوان + أقوى كلمة مفتاحية (لا تُجمع المكررات)
+      var k = 0; x.kw.forEach(function (kk) { k = Math.max(k, kk.length === 1 && same(kk[0], w) ? 10 : hasTok(kk, w) ? 4 : 0); });
+      return (hasTok(x.title, w) ? 12 : 0) + k;
+    };
+    // الكلمة النادرة (تخص موضوعاً واحداً) أدل من الكلمة المشتركة بين مواضيع كثيرة
+    var df = terms.map(function (w) { return idxTopics().filter(function (x) { return tw(x, w) >= 10; }).length; });
+    idxTopics().forEach(function (x) {
       var sc = 0, real = 0;
-      var nTitle = norm(t.title);
-      if (nTitle === nt) { sc += 100; real++; }
-      terms.forEach(function (w) {
-        var s0 = sc;
-        if (nTitle.indexOf(w) >= 0) sc += 12;
-        (t.kw || []).forEach(function (k) { var nk = norm(k); if (nk === w || stem(k) === w) sc += 10; else if (nk.indexOf(w) >= 0 && w.length > 2) sc += 4; });
-        if (sc > s0 && !isGeneric(w)) real++;
+      if (x.nTitle === nt) { sc += 100; real += 100; }
+      terms.forEach(function (w, i) {
+        var r = tw(x, w), s = r * (df[i] <= 1 ? 1 : 3 / (df[i] + 2));
+        sc += s; if (!isGeneric(w)) real += r;
       });
-      (t.kw || []).forEach(function (k) { var nk = norm(k); if (nt.indexOf(nk) >= 0 && nk.length > 3 && !isGeneric(nk)) { sc += 8; real++; } });
-      if (sc && real) out.push({ t: t, sc: sc });
+      // عبارة مفتاحية من كلمتين فأكثر وردت كاملة في العنوان
+      x.kw.forEach(function (k) { if (k.length > 1 && k.every(function (w) { return hasTok(terms, w); }) && k.some(function (w) { return !isGeneric(w); })) { sc += 8; real += 8; } });
+      if (real >= 10) out.push({ t: x.t, sc: sc });
     });
     out.sort(function (a, b) { return b.sc - a.sc; });
     return out;

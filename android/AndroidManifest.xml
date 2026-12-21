@@ -2,8 +2,8 @@
 <!-- تطبيق «الإمام» لأندرويد: واجهة التطبيق نفسها داخل WebView، والمكتبة كلها مضمّنة (يعمل دون إنترنت) -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.alimam.app"
-    android:versionCode="10601"
-    android:versionName="1.6.1">
+    android:versionCode="10602"
+    android:versionName="1.6.2">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
     <!-- الإنترنت للوضع الذكي الاختياري والتحقق من التحديثات وروابط المواقع الرسمية فقط -->
     <uses-permission android:name="android.permission.INTERNET" />

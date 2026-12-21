@@ -137,7 +137,7 @@
     function chosenTopic() {
       if (f.topic.value) return D.topic(f.topic.value);
       var m = D.matchTopics(f.t.value || '');
-      return m.length && m[0].sc >= 10 ? m[0].t : null;
+      return m.length ? m[0].t : null;
     }
     f.t.addEventListener('input', refreshPoints); f.topic.addEventListener('change', refreshPoints); refreshPoints();
     f.addEventListener('submit', function (e) {
@@ -702,7 +702,7 @@
       if (/خطب/.test(nq) && /(اريد|اكتب|اعد|خطبه عن|خطبه في)/.test(nq)) { location.hash = '#/khutba?t=' + encodeURIComponent(subj); return; }
       if (/درس/.test(nq) && /(اريد|اعد|درسا|درس عن|درس في)/.test(nq)) {
         var m = D.matchTopics(subj);
-        if (m.length && m[0].sc >= 10) { location.hash = '#/lessons/' + m[0].t.id; return; }
+        if (m.length) { location.hash = '#/lessons/' + m[0].t.id; return; }
       }
       if (/(اجمع|الاحاديث)/.test(nq)) {
         var hq = subj.replace(/^(اجمع\s+(لي\s+)?)?(ال)?احاديث\s+(ال)?صحيحه?\s*(في|عن)?\s*/, '').trim() || subj;
@@ -713,7 +713,7 @@
     if (params.q) ask();
   }
   function retrieve(q) {
-    var topics = D.matchTopics(q).filter(function (x) { return x.sc >= 10; }).slice(0, 2).map(function (x) { return x.t; });
+    var topics = D.matchTopics(q).slice(0, 2).map(function (x) { return x.t; });
     return D.loadAllHadith(['bukhari', 'muslim', 'riyad', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah'], function (i, n) { progress('تحميل المصادر (' + ar(i) + '/' + ar(n) + ')…'); })
       .then(function () { return D.loadFatwas(); })
       .then(function () { return D.loadBooks(D.FATWA_BOOKS.concat(D.userBookIds()), function (i, n, id) { progress('تحميل كتب الفتاوى: ' + D.libBook(id).short + ' (' + ar(i) + '/' + ar(n) + ')…'); }); })

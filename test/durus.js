@@ -38,8 +38,12 @@ const URL = 'file://' + path.resolve(__dirname, '../app/index.html');
     ok(/خطب صوتية مفرّغة آلياً/.test(await p.textContent('main')), 'مجموعة الخطب الصوتية في قسم خطب العلماء');
   } else console.log('  – لا خطب صوتية مبنية بعد');
   // مطابقة العنوان بالموضوع: الكلمات العامة («خطر») لا تكفي وحدها
-  const mt = await p.evaluate(() => ['خطر الزنا', 'خطر المخدرات', 'خطر الغيبة'].map(t => (IMAM.db.matchTopics(t)[0] || { t: { id: '-' } }).t.id));
-  ok(mt[0] === 'zina' && mt[1] === '-' && mt[2] === 'lisan', 'مطابقة الموضوع: خطر الزنا ← zina، خطر المخدرات ← بحث، خطر الغيبة ← lisan (' + mt.join('، ') + ')');
+  const mt = await p.evaluate(() => ['خطر الزنا', 'خطر التدخين', 'خطر الغيبة'].map(t => (IMAM.db.matchTopics(t)[0] || { t: { id: '-' } }).t.id));
+  ok(mt[0] === 'zina' && mt[1] === '-' && mt[2] === 'lisan', 'مطابقة الموضوع: خطر الزنا ← zina، خطر التدخين ← بحث، خطر الغيبة ← lisan (' + mt.join('، ') + ')');
+  const pairs = { 'النفاق': 'nifaq', 'يوم القيامة': 'qiyama', 'آخر الزمان': 'fitan', 'ذكر الله': 'dhikr', 'التوكل على الله': 'tawakkul', 'صيام عاشوراء': 'ashura', 'الغش في الامتحانات': 'ghish', 'زكاة الفطر': 'eid-fitr', 'خطر المخدرات': 'khamr', 'حرمة الدماء': 'dima', 'غلاء المهور': 'zawaj', 'بر الوالدين': 'birr' };
+  const got = await p.evaluate(pairs => Object.keys(pairs).map(t => [t, (IMAM.db.matchTopics(t)[0] || { t: { id: '-' } }).t.id]), pairs);
+  const wrong = got.filter(([t, id]) => pairs[t] !== id);
+  ok(wrong.length === 0, 'مطابقة ' + got.length + ' عنواناً شائعاً بمواضيعها (كلمات كاملة لا أجزاء كلمات)' + (wrong.length ? ': ' + wrong.map(x => x.join('←')).join('، ') : ''));
   const st = await p.evaluate(async () => { const x = await IMAM.gen.searchTopic('خطر الخمر'); return x.points.map(p => p.ayat.map(a => a.texts.join(' ')).concat(p.hadith.map(h => h.text)).join(' ')).join(' '); });
   ok(/الْخَمْرِ|الْخَمْرُ|الخمر/.test(st) && !/خطر على قلب/.test(st.replace(/[\u064B-\u0652]/g, '')), 'البحث الآلي يبحث بموضوع العنوان («الخمر») لا بكلمة «خطر»');
   ok(errs.length === 0, 'لا أخطاء JavaScript' + (errs.length ? ': ' + errs.join(' | ') : ''));
